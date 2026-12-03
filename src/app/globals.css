@@ -1,26 +1,348 @@
 @import "tailwindcss";
+@import "bpmn-js/dist/assets/diagram-js.css";
+@import "bpmn-js/dist/assets/bpmn-js.css";
+@import "bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* ─── Futuristic Dark-Cyber BPMN 2.0 Sandbox Canvas ───────────────────── */
+
+.bpmn-canvas-container {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(at 15% 20%, rgba(124, 58, 237, 0.16) 0px, transparent 48%),
+    radial-gradient(at 85% 22%, rgba(37, 99, 235, 0.15) 0px, transparent 48%),
+    radial-gradient(at 50% 85%, rgba(16, 185, 129, 0.11) 0px, transparent 52%),
+    radial-gradient(rgba(161, 161, 170, 0.2) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+}
+
+/* Dark Glassmorphic BPMN Palette, Context Pad & Replace Popup */
+.djs-palette {
+  border-radius: 14px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(14px) !important;
+  box-shadow:
+    0 16px 32px -6px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+  top: 14px !important;
+  left: 14px !important;
+}
+
+.djs-palette .entry,
+.djs-palette .djs-palette-toggle {
+  color: #e2e8f0 !important;
+}
+
+.djs-palette .entry:hover {
+  color: #60a5fa !important;
+  background: rgba(59, 130, 246, 0.15) !important;
+  border-radius: 8px !important;
+}
+
+.djs-palette .separator {
+  border-bottom-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+.djs-context-pad .entry {
+  border-radius: 8px !important;
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45) !important;
+}
+
+.djs-context-pad .entry:hover {
+  background: #1e293b !important;
+  color: #60a5fa !important;
+  border-color: #3b82f6 !important;
+}
+
+.djs-popup {
+  border-radius: 12px !important;
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  box-shadow: 0 20px 38px -6px rgba(0, 0, 0, 0.65) !important;
+}
+
+.djs-popup .djs-popup-header,
+.djs-popup .djs-popup-body .entry {
+  color: #e2e8f0 !important;
+}
+
+.djs-popup .djs-popup-body .entry:hover {
+  background: rgba(59, 130, 246, 0.18) !important;
+  color: #93c5fd !important;
+}
+
+.djs-direct-editing-parent {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1.5px solid #3b82f6 !important;
+  border-radius: 6px !important;
+  z-index: 100 !important;
+}
+
+.bjs-powered-by {
+  opacity: 0.35;
+  filter: invert(1);
+  transform: scale(0.85);
+  transform-origin: bottom right;
+  bottom: 52px !important;
+}
+
+/* ─── Pool, Swimlanes, Sequence Flows & Default Shapes on Dark Sandbox ─── */
+
+/* Pool / Participant container: translucent dark zinc/slate glass */
+.djs-element[data-element-id^="Participant"] > .djs-visual > rect:first-child,
+.bjs-container .djs-shape[data-element-id*="Participant"] > .djs-visual > rect {
+  fill: rgba(24, 24, 27, 0.78) !important;
+  stroke: #3f3f46 !important;
+  stroke-width: 1.75px !important;
+}
+
+.djs-element[data-element-id^="Participant"] > .djs-visual > path {
+  stroke: #3f3f46 !important;
+  fill: rgba(39, 39, 42, 0.9) !important;
+}
+
+/* Default fallback for any uncategorized BPMN shapes (e.g. End Events, freshly drawn shapes).
+   Wrapped in :where() so specificity is (0,0,0) and .kmu-border-actor_* rules ALWAYS win! */
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > rect:first-child),
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > circle:first-child),
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > polygon:first-child) {
+  fill: #18181b !important;
+  stroke: #71717a !important;
+}
+
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > path) {
+  stroke: #d4d4d8 !important;
+}
+
+/* Sequence Flows & Arrowheads */
+.djs-connection > .djs-visual > path {
+  stroke: #a1a1aa !important;
+  stroke-width: 2px !important;
+}
+
+svg marker path {
+  fill: #a1a1aa !important;
+  stroke: #a1a1aa !important;
+}
+
+/* Crisp light typography for all BPMN labels on the dark sandbox */
+.djs-label {
+  font-family: var(--font-sans), system-ui, sans-serif !important;
+  font-weight: 600 !important;
+  fill: #f4f4f5 !important;
+}
+
+/* External edge / event / gateway label halo for high contrast */
+.djs-element.djs-label > .djs-visual > text {
+  fill: #e4e4e7 !important;
+  paint-order: stroke;
+  stroke: #09090b;
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Hide raw SVG embedded text on Task boxes where our padded ellipsis HTML label is active */
+.kmu-task-padded-label > .djs-visual > text.djs-label {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ─── Padded, Ellipsis-Truncated Task Label Inside BPMN Task Boxes ─────── */
+
+/* Critical: disable pointer-events on diagram-js's outer overlay wrappers so clicks,
+   selections, double-clicks, and dragging pass straight through to the BPMN shapes! */
+.djs-overlay-kmu-label,
+.djs-overlay-kmu-label *,
+.djs-overlay-kmu-badge,
+.djs-overlay-kmu-badge * {
+  pointer-events: none !important;
+}
+
+.kmu-overlay-task-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Extra top-left padding keeps text clear of the BPMN task-type icon & outer border */
+  padding: 18px 14px 10px 14px;
+  box-sizing: border-box;
+  pointer-events: none !important;
+  overflow: hidden;
+}
+
+.kmu-overlay-task-label-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  hyphens: auto;
+  text-align: center;
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.28;
+  max-width: 100%;
+}
+
+/* ─── Actor Border & Tinted Fill Colors on BPMN Shapes (Mensch vs. Maschine / KI) ── */
+
+/* 1. BLAUER RAND & TINT = Mensch (Manuelle Tätigkeit / Freigabe) */
+.kmu-border-actor_human.djs-shape > .djs-visual > :first-child {
+  fill: #172554 !important;
+  stroke: #3b82f6 !important;
+  stroke-width: 2.75px !important;
+  filter: drop-shadow(0 6px 16px rgba(59, 130, 246, 0.35));
+}
+.kmu-border-actor_human.djs-shape > .djs-visual > path,
+.kmu-border-actor_human.djs-shape > .djs-visual > circle:nth-child(2) {
+  stroke: #93c5fd !important;
+}
+
+/* 2. GRÜNER RAND & TINT = Maschine / Klassische Software / IT-System */
+.kmu-border-actor_software.djs-shape > .djs-visual > :first-child {
+  fill: #064e3b !important;
+  stroke: #10b981 !important;
+  stroke-width: 2.75px !important;
+  filter: drop-shadow(0 6px 16px rgba(16, 185, 129, 0.35));
+}
+.kmu-border-actor_software.djs-shape > .djs-visual > path,
+.kmu-border-actor_software.djs-shape > .djs-visual > circle:nth-child(2) {
+  stroke: #6ee7b7 !important;
+}
+
+/* 3. VIOLETT-NEON RAND & TINT = Autonomer KI-Agent (Voll-KI) */
+.kmu-border-actor_ai.djs-shape > .djs-visual > :first-child {
+  fill: #2e1065 !important;
+  stroke: #a855f7 !important;
+  stroke-width: 3px !important;
+  filter: drop-shadow(0 0 18px rgba(168, 85, 247, 0.55));
+}
+.kmu-border-actor_ai.djs-shape > .djs-visual > path,
+.kmu-border-actor_ai.djs-shape > .djs-visual > circle:nth-child(2) {
+  stroke: #d8b4fe !important;
+}
+
+/* 4. GOLD-ORANGENER RAND & TINT = Hybrid (Mensch + KI / Human-in-the-Loop) */
+.kmu-border-actor_hybrid.djs-shape > .djs-visual > :first-child {
+  fill: #451a03 !important;
+  stroke: #f59e0b !important;
+  stroke-width: 3px !important;
+  filter: drop-shadow(0 0 18px rgba(245, 158, 11, 0.5));
+}
+.kmu-border-actor_hybrid.djs-shape > .djs-visual > path,
+.kmu-border-actor_hybrid.djs-shape > .djs-visual > circle:nth-child(2) {
+  stroke: #fcd34d !important;
+}
+
+/* Selected BPMN shape ring */
+.djs-element.selected > .djs-visual > :first-child {
+  stroke-width: 3.5px !important;
+  filter: drop-shadow(0 0 18px rgba(96, 165, 250, 0.75)) !important;
+}
+
+/* ─── Non-Overlapping BPMN Overlays (KPI Pill & Agent Badge) ──────────── */
+
+.kmu-overlay-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(24, 24, 27, 0.94);
+  border: 1px solid rgba(161, 161, 170, 0.32);
+  backdrop-filter: blur(6px);
+  color: #e4e4e7;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.kmu-overlay-kpi .kmu-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.kmu-overlay-kpi .kmu-kpi-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kmu-overlay-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow:
+    0 6px 16px -2px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.kmu-overlay-agent:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+
+.kmu-overlay-agent .kmu-agent-emoji {
+  flex-shrink: 0;
+}
+
+.kmu-overlay-agent .kmu-agent-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kmu-overlay-agent .kmu-agent-score {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.25);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 9px;
 }
