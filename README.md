@@ -31,8 +31,8 @@ Anschließend im Browser öffnen: **[http://localhost:3000](http://localhost:300
 ```text
 src/
 ├── app/                   # Next.js App Router (Layout, Hauptseite, Dark-Cyber-Styling)
-├── components/            # Header, Sidebar, Canvas (bpmn-js), Inspector, ExecutivePanel
-├── data/                  # 8 BPMN-2.0-Bausteine & 3 Beispielvorlagen
+├── components/            # Header, Canvas (bpmn-js), Inspector, ExecutivePanel
+├── data/                  # 4 BPMN-2.0-Beispielvorlagen (Presets)
 ├── lib/
 │   ├── bpmnAdapter.ts     # kmu:*-Moddle-Schema & automatische K5/K6-Graph-Analyse
 │   └── recommenderEngine.ts # 2-Stufen-Empfehlungslogik (R1–R7, WSM, Dim. A–D)

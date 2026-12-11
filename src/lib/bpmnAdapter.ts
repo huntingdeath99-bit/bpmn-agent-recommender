@@ -1,5 +1,4 @@
 import type {
-  ApiAvailability,
   BPMFlowNode,
   BPMNodeAttributes,
   DataSensitivity,
@@ -17,8 +16,10 @@ import { SUBTYPE_CATEGORY, SUBTYPE_LABELS, normalizeSubType } from '@/types/bpm'
 // ─── Custom BPMN 2.0 Moddle Extension (`kmu:*`) ──────────────────────────────
 //
 // Registered with bpmn-js via `moddleExtensions: { kmu: KMU_MODDLE_DESCRIPTOR }`
-// so that our SME process attributes (K1–K11, duration, hourly rate, API)
-// are serialized as standard XML attributes on BPMN elements and survive .bpmn export/import.
+// so that our SME process attributes (K1–K11 & duration) are serialized as standard
+// XML attributes on BPMN elements and survive .bpmn export/import.
+// Note: `hourlyRateEur` and `apiAvailability` stay in the schema for backward
+// compatibility with previously exported .bpmn files.
 
 export const KMU_MODDLE_DESCRIPTOR = {
   name: 'KMU Process Attributes',
@@ -78,7 +79,7 @@ const ANALYZED_BPMN_TYPES = new Set<string>([
 export const BPMN_TYPE_GERMAN_LABEL: Record<string, string> = {
   'bpmn:StartEvent': 'Start-Event (BPMN 2.0)',
   'bpmn:IntermediateCatchEvent': 'Zwischen-Event (Catch)',
-  'bpmn:IntermediateThrowEvent': 'Zwischen-Event (Throw)',
+  'bpmn:IntermediateThrowEvent': 'Zwischen-Event',
   'bpmn:BoundaryEvent': 'Angeheftetes Event',
   'bpmn:EndEvent': 'End-Event (BPMN 2.0)',
   'bpmn:Task': 'Allgemeiner Task',
@@ -115,9 +116,7 @@ export interface BpmnBusinessObject {
   dataStructure?: string;
   frequencyPerDay?: number | string;
   durationMinutes?: number | string;
-  hourlyRateEur?: number | string;
   errorTolerance?: string;
-  apiAvailability?: string;
   dataSensitivity?: string;
   determinismLevel?: number | string;
   knowledgeIntensity?: number | string;
@@ -154,11 +153,6 @@ export interface BpmnElementLike {
 const VALID_SUBTYPES = new Set<string>(Object.keys(SUBTYPE_CATEGORY));
 const VALID_DATA_STRUCTURES = new Set<DataStructure>(['structured', 'semi_structured', 'unstructured']);
 const VALID_ERROR_TOLERANCES = new Set<ErrorTolerance>(['high', 'medium', 'critical_zero_tolerance']);
-const VALID_API_AVAILABILITIES = new Set<ApiAvailability>([
-  'modern_rest_graphql',
-  'legacy_db_csv',
-  'no_api_ui_only',
-]);
 const VALID_SENSITIVITIES = new Set<DataSensitivity>(['public', 'internal', 'strictly_confidential_pii']);
 const VALID_SLA_MODES = new Set<SlaMode>(['realtime', 'batch']);
 
@@ -181,24 +175,25 @@ export function inferDefaultSubType(bpmnType: string, bo?: BpmnBusinessObject): 
     return 'parallel_gateway';
   }
 
-  if (bpmnType.endsWith('Gateway')) {
-    return 'decision_branch';
+  if (bpmnType === 'bpmn:InclusiveGateway') {
+    return 'inclusive_gateway';
   }
 
-  if (bpmnType === 'bpmn:BusinessRuleTask') {
-    return 'approval';
+  if (bpmnType.endsWith('Gateway')) {
+    return 'decision_branch';
   }
 
   if (
     bpmnType === 'bpmn:DataStoreReference' ||
     bpmnType === 'bpmn:ServiceTask' ||
-    bpmnType === 'bpmn:ScriptTask'
+    bpmnType === 'bpmn:ScriptTask' ||
+    bpmnType === 'bpmn:BusinessRuleTask'
   ) {
     return 'info_system';
   }
 
   if (bpmnType === 'bpmn:SendTask' || bpmnType === 'bpmn:IntermediateThrowEvent') {
-    return 'communication';
+    return 'manual_task';
   }
 
   if (name.includes('freigabe') || name.includes('genehmig') || name.includes('prüfschritt')) {
@@ -216,9 +211,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'unstructured',
         frequencyPerDay: 30,
         durationMinutes: 3,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 3,
         knowledgeIntensity: 2,
@@ -231,9 +224,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'unstructured',
         frequencyPerDay: 30,
         durationMinutes: 5,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 4,
         knowledgeIntensity: 2,
@@ -246,9 +237,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'semi_structured',
         frequencyPerDay: 20,
         durationMinutes: 3,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 3,
         knowledgeIntensity: 2,
@@ -262,9 +251,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 15,
         durationMinutes: 1,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 1,
         knowledgeIntensity: 1,
@@ -278,9 +265,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'semi_structured',
         frequencyPerDay: 25,
         durationMinutes: 15,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 3,
         knowledgeIntensity: 2,
@@ -293,9 +278,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'semi_structured',
         frequencyPerDay: 25,
         durationMinutes: 10,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 3,
         knowledgeIntensity: 4,
@@ -308,9 +291,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'unstructured',
         frequencyPerDay: 15,
         durationMinutes: 15,
-        hourlyRateEur: 55,
         errorTolerance: 'high',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 4,
         knowledgeIntensity: 5,
@@ -323,9 +304,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'unstructured',
         frequencyPerDay: 20,
         durationMinutes: 10,
-        hourlyRateEur: 55,
         errorTolerance: 'high',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 4,
         knowledgeIntensity: 3,
@@ -338,9 +317,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 20,
         durationMinutes: 6,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'legacy_db_csv',
         dataSensitivity: 'internal',
         determinismLevel: 1,
         knowledgeIntensity: 1,
@@ -353,9 +330,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 12,
         durationMinutes: 25,
-        hourlyRateEur: 65,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 2,
         knowledgeIntensity: 3,
@@ -369,9 +344,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 10,
         durationMinutes: 12,
-        hourlyRateEur: 85,
         errorTolerance: 'critical_zero_tolerance',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'strictly_confidential_pii',
         determinismLevel: 4,
         knowledgeIntensity: 4,
@@ -384,9 +357,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 15,
         durationMinutes: 10,
-        hourlyRateEur: 65,
         errorTolerance: 'critical_zero_tolerance',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 2,
         knowledgeIntensity: 3,
@@ -395,14 +366,13 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         slaMode: 'batch',
       };
     case 'decision_branch':
+    case 'inclusive_gateway':
     case 'parallel_gateway':
       return {
         dataStructure: 'structured',
         frequencyPerDay: 20,
         durationMinutes: 5,
-        hourlyRateEur: 60,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 2,
         knowledgeIntensity: 2,
@@ -415,9 +385,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 20,
         durationMinutes: 5,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: 1,
         knowledgeIntensity: 1,
@@ -430,9 +398,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: 'structured',
         frequencyPerDay: 25,
         durationMinutes: 5,
-        hourlyRateEur: 55,
         errorTolerance: 'critical_zero_tolerance',
-        apiAvailability: 'legacy_db_csv',
         dataSensitivity: 'strictly_confidential_pii',
         determinismLevel: 1,
         knowledgeIntensity: 1,
@@ -445,9 +411,7 @@ export function defaultAttributesForSubType(subType: NodeSubType): BPMNodeAttrib
         dataStructure: category === 'system_sink' ? 'structured' : 'semi_structured',
         frequencyPerDay: 20,
         durationMinutes: 5,
-        hourlyRateEur: 55,
         errorTolerance: 'medium',
-        apiAvailability: 'modern_rest_graphql',
         dataSensitivity: 'internal',
         determinismLevel: category === 'system_sink' ? 1 : 3,
         knowledgeIntensity: category === 'system_sink' ? 1 : 2,
@@ -483,19 +447,21 @@ function toScale1to5(val: unknown, fallback: Scale1to5): Scale1to5 {
 
 export function extractNodeFromBpmnElement(element: BpmnElementLike): BPMFlowNode {
   const bo = element.businessObject;
+  // Derive canonical subType & category directly from the live OMG BPMN 2.0 element type
+  // so changing an element via the canvas wrench menu always stays 100% consistent.
+  const inferredSubType = inferDefaultSubType(element.type, bo);
+  const subType: NodeSubType = normalizeSubType(inferredSubType);
+  const category: NodeCategory = SUBTYPE_CATEGORY[subType];
+
   const rawSubType = readRawAttr(bo, 'subType');
-  const matchedSubType: NodeSubType =
+  const defaults = defaultAttributesForSubType(
     typeof rawSubType === 'string' && VALID_SUBTYPES.has(rawSubType)
       ? (rawSubType as NodeSubType)
-      : inferDefaultSubType(element.type, bo);
-
-  const subType: NodeSubType = normalizeSubType(matchedSubType);
-  const category: NodeCategory = SUBTYPE_CATEGORY[subType];
-  const defaults = defaultAttributesForSubType(matchedSubType);
+      : inferredSubType
+  );
 
   const rawDS = readRawAttr(bo, 'dataStructure');
   const rawET = readRawAttr(bo, 'errorTolerance');
-  const rawAPI = readRawAttr(bo, 'apiAvailability');
   const rawSens = readRawAttr(bo, 'dataSensitivity');
   const rawSla = readRawAttr(bo, 'slaMode');
 
@@ -506,15 +472,10 @@ export function extractNodeFromBpmnElement(element: BpmnElementLike): BPMFlowNod
         : defaults.dataStructure,
     frequencyPerDay: toNumber(readRawAttr(bo, 'frequencyPerDay'), defaults.frequencyPerDay, 1, 500),
     durationMinutes: toNumber(readRawAttr(bo, 'durationMinutes'), defaults.durationMinutes, 1, 120),
-    hourlyRateEur: toNumber(readRawAttr(bo, 'hourlyRateEur'), defaults.hourlyRateEur, 20, 250),
     errorTolerance:
       typeof rawET === 'string' && VALID_ERROR_TOLERANCES.has(rawET as ErrorTolerance)
         ? (rawET as ErrorTolerance)
         : defaults.errorTolerance,
-    apiAvailability:
-      typeof rawAPI === 'string' && VALID_API_AVAILABILITIES.has(rawAPI as ApiAvailability)
-        ? (rawAPI as ApiAvailability)
-        : defaults.apiAvailability,
     dataSensitivity:
       typeof rawSens === 'string' && VALID_SENSITIVITIES.has(rawSens as DataSensitivity)
         ? (rawSens as DataSensitivity)
@@ -682,7 +643,12 @@ export function computeGraphMetrics(
     validEdges
   );
 
-  const isParallel = (n?: BPMFlowNode) => Boolean(n && n.bpmnType === 'bpmn:ParallelGateway');
+  const isParallel = (n?: BPMFlowNode) =>
+    Boolean(
+      n &&
+        (n.bpmnType === 'bpmn:ParallelGateway' ||
+          n.bpmnType === 'bpmn:InclusiveGateway')
+    );
   const isXor = (n?: BPMFlowNode) =>
     Boolean(
       n &&

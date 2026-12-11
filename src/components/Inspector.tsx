@@ -8,8 +8,6 @@ import type {
   DataSensitivity,
   DataStructure,
   ErrorTolerance,
-  NodeCategory,
-  NodeSubType,
   Scale1to5,
   SlaMode,
 } from '@/types/bpm';
@@ -18,8 +16,6 @@ import {
   CATEGORY_LABELS,
   HUMAN_AGENCY_LABELS,
   ORCHESTRATION_PATTERN_LABELS,
-  SUBTYPE_CATEGORY,
-  SUBTYPE_LABELS,
   TARGET_ARCHITECTURE_COLORS,
   TARGET_ARCHITECTURE_LABELS,
   TARGET_ARCHITECTURE_SHORT_LABELS,
@@ -42,23 +38,20 @@ import {
   Puzzle,
 } from 'lucide-react';
 
-const SUBTYPES_BY_CATEGORY: Array<{ category: NodeCategory; items: NodeSubType[] }> = [
-  {
-    category: 'trigger',
-    items: ['event_input', 'scheduled'],
-  },
-  {
-    category: 'manual_task',
-    items: ['manual_task', 'communication'],
-  },
-  {
-    category: 'logic_gate',
-    items: ['decision_branch', 'parallel_gateway', 'approval'],
-  },
-  {
-    category: 'system_sink',
-    items: ['info_system'],
-  },
+const DETERMINISM_LEVELS: readonly [string, string, string, string, string] = [
+  'Sehr stark deterministisch',
+  'Stark deterministisch',
+  'Mittel deterministisch',
+  'Schwach deterministisch',
+  'Sehr schwach determinierbar',
+];
+
+const INTENSITY_LEVELS: readonly [string, string, string, string, string] = [
+  'Sehr niedrig',
+  'Niedrig',
+  'Mittel',
+  'Hoch',
+  'Sehr hoch',
 ];
 
 export default function Inspector() {
@@ -98,13 +91,13 @@ function EmptyInspector({
   return (
     <div className="p-4 text-center text-slate-400 dark:text-slate-500 text-sm mt-20">
       <Settings size={40} className="mx-auto mb-3 opacity-40" />
-      <p className="font-medium">Kein Baustein ausgewählt</p>
+      <p className="font-medium">Kein BPMN-Element ausgewählt</p>
       <p className="text-xs mt-1">
         Klicken Sie auf ein BPMN-Element auf der Arbeitsfläche, um dessen Kriterien (K1–K11) zu bearbeiten.
       </p>
       {isEvaluationMode && (
         <div className="mt-6 text-left bg-pink-50 dark:bg-pink-950/20 text-pink-800 dark:text-pink-300 rounded-lg p-3 text-[11px] leading-relaxed">
-          <strong>{agentCount}</strong> von <strong>{nodeCount}</strong> Schritten nutzen KI-Agenten (inkl. HITL).
+          <strong>{agentCount}</strong> von <strong>{nodeCount}</strong> Schritten nutzen KI-Agenten (inkl. Human-in-the-Loop).
           Wählen Sie ein Element, um Ziel-Architektur, Gates (R1–R7), Agency-Stufe (A1–A5) und WSM-Scores zu prüfen.
         </div>
       )}
@@ -117,18 +110,16 @@ function EmptyInspector({
 function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvaluationMode: boolean }) {
   const setSelectedNodeId = useBPMStore((s) => s.setSelectedNodeId);
   const updateNodeAttributes = useBPMStore((s) => s.updateNodeAttributes);
-  const updateNodeSubType = useBPMStore((s) => s.updateNodeSubType);
   const updateNodeLabel = useBPMStore((s) => s.updateNodeLabel);
   const removeNode = useBPMStore((s) => s.removeNode);
 
   const [showExtendedCriteria, setShowExtendedCriteria] = useState(true);
 
-  const { attributes, agentRecommendation, label, category, subType } = node.data;
+  const { attributes, agentRecommendation, label, category } = node.data;
   const update = (attrs: Parameters<typeof updateNodeAttributes>[1]) => updateNodeAttributes(node.id, attrs);
 
   const dailyWorkloadMinutes = attributes.frequencyPerDay * attributes.durationMinutes;
   const execInfo = getExecutionModeInfo(node, isEvaluationMode ? agentRecommendation : undefined);
-  const gm = agentRecommendation?.graphMetrics ?? node.graphMetrics;
 
   return (
     <>
@@ -196,30 +187,9 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
         <TwoStageEvaluationSection rec={agentRecommendation} />
       )}
 
-      {/* Basis-Attribute (K2, K7, K8, K11 + ROI/API) */}
+      {/* Basis-Attribute (K2, K5, K11) */}
       <div className="p-3 space-y-3.5">
-        <SectionTitle>Prozessschritt & Basis-Attribute</SectionTitle>
-
-        <div>
-          <label className="text-[11px] text-slate-600 dark:text-slate-400 mb-1 block">
-            Fachlicher Prozesstyp (für KI-Analyse)
-          </label>
-          <select
-            value={subType}
-            onChange={(e) => updateNodeSubType(node.id, e.target.value as NodeSubType, false)}
-            className="w-full px-2 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {SUBTYPES_BY_CATEGORY.map((group) => (
-              <optgroup key={group.category} label={CATEGORY_LABELS[group.category]}>
-                {group.items.map((st) => (
-                  <option key={st} value={st}>
-                    {SUBTYPE_LABELS[st]} ({CATEGORY_LABELS[SUBTYPE_CATEGORY[st]]})
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
+        <SectionTitle>Basis-Attribute</SectionTitle>
 
         <SegmentedControl
           label="K2: Datenstruktur"
@@ -232,7 +202,7 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
           onChange={(v) => update({ dataStructure: v as DataStructure })}
         />
         <SliderControl
-          label="K11: Fallvolumen (Häufigkeit/Tag)"
+          label="K11: Durchschnittliches Fallvolumen (Häufigkeit/Tag)"
           value={attributes.frequencyPerDay}
           min={1}
           max={500}
@@ -240,7 +210,7 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
           onChange={(v) => update({ frequencyPerDay: v })}
         />
         <SliderControl
-          label="K5: Bearbeitungsdauer je Fall"
+          label="K5: Durchschnittliche Bearbeitungsdauer je Fall"
           value={attributes.durationMinutes}
           min={1}
           max={120}
@@ -248,15 +218,15 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
           onChange={(v) => update({ durationMinutes: v })}
         />
 
-        <SectionTitle>Risiko &amp; Datensouveränität (K7, K8)</SectionTitle>
+        <SectionTitle>Risiko &amp; Datensouveränität</SectionTitle>
 
         <SegmentedControl
           label="K7: Entscheidungs- & Fehlerrisiko"
           value={attributes.errorTolerance}
           options={[
-            { value: 'high', label: 'Low-Stakes (geringe Auswirkung)' },
-            { value: 'medium', label: 'Operativ / Ökonomisch' },
-            { value: 'critical_zero_tolerance', label: 'High-Stakes (Haftung / Compliance)' },
+            { value: 'high', label: 'Hohe Risikotoleranz' },
+            { value: 'medium', label: 'Mittlere Risikotoleranz' },
+            { value: 'critical_zero_tolerance', label: 'Niedrige Risikotoleranz' },
           ]}
           onChange={(v) => update({ errorTolerance: v as ErrorTolerance })}
         />
@@ -264,9 +234,9 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
           label="K8: Datensouveränität & Security"
           value={attributes.dataSensitivity}
           options={[
-            { value: 'public', label: 'Unkritische Daten (kein PII)' },
-            { value: 'internal', label: 'Interne Unternehmensdaten (RBAC)' },
-            { value: 'strictly_confidential_pii', label: 'Personenbezogene / regulierte Daten (PII)' },
+            { value: 'public', label: 'Unkritische Daten' },
+            { value: 'internal', label: 'Interne Unternehmensdaten' },
+            { value: 'strictly_confidential_pii', label: 'Personenbezogene / regulierte Daten' },
           ]}
           onChange={(v) => update({ dataSensitivity: v as DataSensitivity })}
         />
@@ -278,7 +248,7 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
             onClick={() => setShowExtendedCriteria((v) => !v)}
             className="w-full flex items-center justify-between text-left group"
           >
-            <SectionTitle>Erweiterte Kriterien (K1–K11)</SectionTitle>
+            <SectionTitle>Erweiterte Kriterien</SectionTitle>
             <span className="text-slate-400 group-hover:text-slate-200">
               {showExtendedCriteria ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
@@ -287,86 +257,53 @@ function NodeInspector({ node, isEvaluationMode }: { node: BPMFlowNode; isEvalua
           {showExtendedCriteria && (
             <div className="mt-3 space-y-3.5">
               <ScaleSliderControl
-                label="K1: Variabilität (1 = skriptbar, 5 = offen)"
+                label="K1: Determinismus / Variabilität"
                 value={attributes.determinismLevel}
-                lowHint="Deterministisch"
-                highHint="Hochvariabel"
+                levels={DETERMINISM_LEVELS}
                 onChange={(v) => update({ determinismLevel: v })}
               />
               <ScaleSliderControl
-                label="K3: Wissensintensität (RAG-Trigger)"
+                label="K3: Benötigtes Vorwissen"
                 value={attributes.knowledgeIntensity}
-                lowHint="Gering"
-                highHint="Richtlinien/Doku"
+                levels={INTENSITY_LEVELS}
                 onChange={(v) => update({ knowledgeIntensity: v })}
               />
               <ScaleSliderControl
-                label="K4: Aufgabenkomplexität (R5 ≥ 4)"
+                label="K4: Aufgabenkomplexität"
                 value={attributes.taskComplexity}
-                lowHint="Einfach"
-                highHint="Hochkomplex"
+                levels={INTENSITY_LEVELS}
                 onChange={(v) => update({ taskComplexity: v })}
               />
               <ScaleSliderControl
-                label="K9: Empathie & Ermessen (R3 ≥ 4)"
+                label="K9: Menschliche Notwendigkeit"
                 value={attributes.empathyRequirement}
-                lowHint="Technisch"
-                highHint="Empathisch/Sensibel"
+                levels={INTENSITY_LEVELS}
                 onChange={(v) => update({ empathyRequirement: v })}
               />
               <SegmentedControl
-                label="K10: SLA / Zeitkritikalität (Dim. D)"
+                label="K10: Zeitkritikalität (SLA)"
                 value={attributes.slaMode}
                 options={[
                   { value: 'realtime', label: '⚡ Echtzeit' },
                   { value: 'batch', label: '📦 Batch' },
                 ]}
+                description={
+                  attributes.slaMode === 'realtime' ? (
+                    <>
+                      <strong className="text-slate-900 dark:text-white">Echtzeit:</strong> Sofortige Bearbeitung nötig
+                      (z. B. während ein Kunde wartet oder im Live-Betrieb). Priorisiert schnelle Antwortzeiten und
+                      direkte Freigaben.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="text-slate-900 dark:text-white">Batch (Stapelverarbeitung):</strong> Keine
+                      sofortige Antwort nötig — Aufgaben können gesammelt oder zeitversetzt im Hintergrund verarbeitet
+                      werden (spart Kosten &amp; reduziert Unterbrechungen).
+                    </>
+                  )
+                }
                 onChange={(v) => update({ slaMode: v as SlaMode })}
               />
-
-              {/* Auto-computed Graph Metrics (K5 & K6) */}
-              {gm && (
-                <div className="rounded-lg bg-slate-50 dark:bg-zinc-800/80 p-2 space-y-1.5 border border-slate-200/70 dark:border-zinc-700/60">
-                  <div className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                    Automatische Graph-Metriken (K5 & K6)
-                  </div>
-                  <div className="flex flex-wrap gap-1 text-[9.5px]">
-                    <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-700 text-slate-700 dark:text-slate-200">
-                      K5 Last: {gm.dailyWorkloadMinutes} Min./Tag
-                    </span>
-                    {gm.isBottleneck && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-semibold">
-                        🔥 Prozess-Engpass
-                      </span>
-                    )}
-                    {gm.precedesManualBottleneck && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold">
-                        ⚠ Vor manuellem Engpass (R2)
-                      </span>
-                    )}
-                    {gm.isInCycle && (
-                      <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-semibold">
-                        K6 Zyklus
-                      </span>
-                    )}
-                    {gm.hasParallelGateway && (
-                      <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-semibold">
-                        K6 AND-Parallel
-                      </span>
-                    )}
-                    {gm.hasXorGateway && (
-                      <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">
-                        K6 XOR-Routing
-                      </span>
-                    )}
-                    {gm.isMergeNode && (
-                      <span className="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 font-semibold">
-                        K6 Merge (Fan-In ≥ 2)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -393,7 +330,7 @@ function TwoStageEvaluationSection({ rec }: { rec: AgentRecommendation }) {
     <div className="border-b border-slate-200 dark:border-zinc-800 p-3 space-y-3">
       <SectionTitle>
         <span className="flex items-center gap-1.5">
-          <Layers size={12} /> 2-Stufen-Empfehlung (K1–K11)
+          <Layers size={12} /> 2-Stufen-Empfehlung
         </span>
       </SectionTitle>
 
@@ -495,15 +432,15 @@ function TwoStageEvaluationSection({ rec }: { rec: AgentRecommendation }) {
 
       {/* Stage 2, Dimension D: Latency-Cost Execution Strategy */}
       <div className="rounded-lg bg-slate-50 dark:bg-zinc-800/90 p-2 text-[10px] space-y-1 border border-slate-200/70 dark:border-zinc-700/60">
-        <div className="flex items-center justify-between font-bold text-slate-700 dark:text-slate-200">
+        <div className="flex items-center justify-between gap-2 font-bold text-slate-700 dark:text-slate-200">
           <span className="flex items-center gap-1">
-            <Gauge size={11} className="text-violet-400" />
-            Strategie (Dim. D: Latenz/Kosten)
+            <Gauge size={11} className="text-violet-400 shrink-0" />
+            Ausführungsstrategie
           </span>
-          <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">
+          <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 shrink-0">
             {rec.executionStrategy.modelTier === 'fast_low_latency'
-              ? '⚡ Low-Latency-Modell'
-              : '📦 Kostenoptimiertes Batch-Modell'}
+              ? '⚡ Schnelles Echtzeit-Modell'
+              : '📦 Sparsames Batch-Modell'}
           </span>
         </div>
         <div className="text-slate-600 dark:text-slate-400 leading-snug">
@@ -697,14 +634,12 @@ function SliderControl({
 function ScaleSliderControl({
   label,
   value,
-  lowHint,
-  highHint,
+  levels,
   onChange,
 }: {
   label: string;
   value: Scale1to5;
-  lowHint: string;
-  highHint: string;
+  levels: readonly [string, string, string, string, string];
   onChange: (v: Scale1to5) => void;
 }) {
   const [isFocused, setIsFocused] = useState(false);
@@ -784,9 +719,12 @@ function ScaleSliderControl({
           [&::-webkit-slider-thumb]:bg-violet-500 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:cursor-pointer
           [&::-webkit-slider-thumb]:shadow-md"
       />
-      <div className="flex justify-between text-[9px] text-slate-500 mt-0.5">
-        <span>1: {lowHint}</span>
-        <span>5: {highHint}</span>
+      <div className="flex justify-between gap-2 text-[9px] text-slate-500 mt-0.5">
+        <span>1: {levels[0]}</span>
+        <span className="text-right">5: {levels[4]}</span>
+      </div>
+      <div className="text-[10px] font-medium text-violet-600 dark:text-violet-300 mt-0.5">
+        Aktuell: {value} = {levels[value - 1]}
       </div>
     </div>
   );
@@ -796,11 +734,13 @@ function SegmentedControl({
   label,
   value,
   options,
+  description,
   onChange,
 }: {
   label: string;
   value: string;
   options: { value: string; label: string }[];
+  description?: React.ReactNode;
   onChange: (v: string) => void;
 }) {
   const isStacked = options.some((opt) => opt.label.length > 16);
@@ -811,7 +751,7 @@ function SegmentedControl({
     <div>
       <label className="text-[11px] text-slate-600 dark:text-slate-400 mb-1 block">{label}</label>
       <div
-        className={`${layoutClass} bg-slate-100 dark:bg-zinc-800 rounded-lg p-0.5`}
+        className={`${layoutClass} bg-slate-100 dark:bg-zinc-800 ${description ? 'rounded-t-lg' : 'rounded-lg'} p-0.5`}
         role="radiogroup"
         aria-label={label}
       >
@@ -835,6 +775,11 @@ function SegmentedControl({
           </button>
         ))}
       </div>
+      {description && (
+        <div className="bg-slate-200/70 dark:bg-zinc-700/55 border-t border-slate-200 dark:border-zinc-600/60 rounded-b-lg px-2.5 py-2 text-[10px] leading-relaxed text-slate-600 dark:text-slate-200">
+          {description}
+        </div>
+      )}
     </div>
   );
 }

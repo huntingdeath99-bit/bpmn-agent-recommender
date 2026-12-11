@@ -7,11 +7,9 @@ import {
   TARGET_ARCHITECTURE_LABELS,
   TARGET_ARCHITECTURE_SHORT_LABELS,
   getExecutionModeInfo,
-  type BuildingBlock,
 } from '@/types/bpm';
 import {
   KMU_MODDLE_DESCRIPTOR,
-  defaultAttributesForSubType,
   extractGraphFromRegistry,
   isAnalyzableBpmnType,
   type BpmnConnectionLike,
@@ -36,25 +34,31 @@ interface ModelingService {
   updateProperties: (element: unknown, props: Record<string, unknown>) => void;
   updateLabel: (element: unknown, newLabel: string) => void;
   removeElements: (elements: unknown[]) => void;
-  createShape: (
+  resizeShape: (
     shape: unknown,
-    position: { x: number; y: number },
-    target: unknown
-  ) => BpmnElementLike;
-  appendShape: (
-    source: unknown,
-    shape: unknown,
-    position: { x: number; y: number },
-    target: unknown
-  ) => BpmnElementLike;
+    newBounds: { x: number; y: number; width: number; height: number }
+  ) => void;
 }
 
-interface ElementFactoryService {
-  createShape: (attrs: Record<string, unknown>) => BpmnElementLike;
+interface TextRendererService {
+  getDimensions: (
+    text: string,
+    options?: {
+      box?: { width: number; height: number };
+      align?: string;
+      padding?: number;
+    }
+  ) => { width: number; height: number };
 }
 
-interface BpmnFactoryService {
-  create: (type: string, attrs?: Record<string, unknown>) => Record<string, unknown>;
+interface CanvasViewbox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale?: number;
+  inner?: { x: number; y: number; width: number; height: number };
+  outer?: { width: number; height: number };
 }
 
 interface CanvasService {
@@ -62,7 +66,7 @@ interface CanvasService {
   getRootElement: () => BpmnElementLike;
   addMarker: (element: unknown, marker: string) => void;
   removeMarker: (element: unknown, marker: string) => void;
-  viewbox: () => { x: number; y: number; width: number; height: number; scale: number };
+  viewbox: (box?: { x: number; y: number; width: number; height: number }) => CanvasViewbox;
 }
 
 interface OverlaysService {
@@ -79,8 +83,15 @@ interface OverlaysService {
 }
 
 interface EventBusService {
-  on: (events: string | string[], callback: (event: Record<string, unknown>) => void) => void;
-  off: (events: string | string[], callback: (event: Record<string, unknown>) => void) => void;
+  on: {
+    (events: string | string[], callback: (event: Record<string, unknown>) => unknown): void;
+    (
+      events: string | string[],
+      priority: number,
+      callback: (event: Record<string, unknown>) => unknown
+    ): void;
+  };
+  off: (events: string | string[], callback: (event: Record<string, unknown>) => unknown) => void;
 }
 
 interface SelectionService {
@@ -89,15 +100,36 @@ interface SelectionService {
   deselect: (element: unknown) => void;
 }
 
-interface CreateService {
-  start: (event: MouseEvent | TouchEvent, shape: unknown) => void;
-}
-
 interface CommandStackService {
   canUndo: () => boolean;
   canRedo: () => boolean;
   undo: () => void;
   redo: () => void;
+}
+
+interface PopupMenuService {
+  registerProvider: (
+    id: string,
+    priority: number,
+    provider: {
+      getPopupMenuEntries: (
+        target: BpmnElementLike
+      ) => (entries: Record<string, unknown>) => Record<string, unknown>;
+    }
+  ) => void;
+}
+
+interface BpmnReplaceService {
+  replaceElement: (element: unknown, newElementData: Record<string, unknown>) => unknown;
+}
+
+interface PaletteService {
+  registerProvider: (
+    priority: number,
+    provider: {
+      getPaletteEntries: () => (entries: Record<string, unknown>) => Record<string, unknown>;
+    }
+  ) => void;
 }
 
 export default function Canvas() {
@@ -109,6 +141,7 @@ export default function Canvas() {
   const evaluationResult = useBPMStore((s) => s.evaluationResult);
   const panelOpen = useBPMStore((s) => s.executivePanelOpen);
   const selectedNodeId = useBPMStore((s) => s.selectedNodeId);
+  const highlightedNodeIds = useBPMStore((s) => s.highlightedNodeIds);
 
   const [ready, setReady] = useState(false);
 
@@ -142,13 +175,242 @@ export default function Canvas() {
 
       const elementRegistry = instance.get<ElementRegistryService>('elementRegistry');
       const modeling = instance.get<ModelingService>('modeling');
-      const elementFactory = instance.get<ElementFactoryService>('elementFactory');
-      const bpmnFactory = instance.get<BpmnFactoryService>('bpmnFactory');
       const canvas = instance.get<CanvasService>('canvas');
       const eventBus = instance.get<EventBusService>('eventBus');
       const selection = instance.get<SelectionService>('selection');
-      const create = instance.get<CreateService>('create');
       const commandStack = instance.get<CommandStackService>('commandStack');
+      const popupMenu = instance.get<PopupMenuService>('popupMenu');
+      const bpmnReplace = instance.get<BpmnReplaceService>('bpmnReplace');
+      const palette = instance.get<PaletteService>('palette');
+      const textRenderer = instance.get<TextRendererService>('textRenderer');
+
+      // Remove Sub-Process creation from the left BPMN palette
+      palette.registerProvider(500, {
+        getPaletteEntries() {
+          return (entries) => {
+            delete entries['create.subprocess-expanded'];
+            return entries;
+          };
+        },
+      });
+
+      // Remove Complex Gateway & Sub-Process / Call-Activity options from the replace menu (wrench icon)
+      const removedReplaceEntries = [
+        'replace-with-complex-gateway',
+        'replace-with-call-activity',
+        'replace-with-collapsed-subprocess',
+        'replace-with-expanded-subprocess',
+        'replace-with-collapsed-ad-hoc-subprocess',
+        'replace-with-ad-hoc-subprocess',
+        'replace-with-subprocess',
+        'replace-with-event-subprocess',
+        'replace-with-transaction',
+      ];
+      popupMenu.registerProvider('bpmn-replace', 500, {
+        getPopupMenuEntries(target) {
+          return (entries) => {
+            for (const key of removedReplaceEntries) {
+              delete entries[key];
+            }
+            for (const key of [
+              'replace-with-none-intermediate-throwing',
+              'replace-with-none-intermediate-throw',
+            ]) {
+              const entry = entries[key] as { label?: string } | undefined;
+              if (entry && entry.label === 'Intermediate throw event') {
+                entries[key] = { ...entry, label: 'Intermediate event' };
+              }
+            }
+
+            const evDefType = target?.businessObject?.eventDefinitions?.[0]?.$type;
+            const isNonBoundaryEvent =
+              target?.type === 'bpmn:StartEvent' ||
+              target?.type === 'bpmn:IntermediateCatchEvent' ||
+              target?.type === 'bpmn:IntermediateThrowEvent' ||
+              target?.type === 'bpmn:EndEvent';
+
+            const ensureEventOption = (
+              key: string,
+              label: string,
+              className: string,
+              type: string,
+              eventDefinitionType: string
+            ) => {
+              if (target?.type === type && evDefType === eventDefinitionType) return;
+              if (entries[key]) return;
+              entries[key] = {
+                label,
+                className,
+                action: () =>
+                  bpmnReplace.replaceElement(target, {
+                    type,
+                    eventDefinitionType,
+                  }),
+              };
+            };
+
+            // Ensure Message, Signal & Error all consistently expose both Start and End events
+            if (isNonBoundaryEvent) {
+              ensureEventOption(
+                'replace-with-message-start',
+                'Message start event',
+                'bpmn-icon-start-event-message',
+                'bpmn:StartEvent',
+                'bpmn:MessageEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-message-end',
+                'Message end event',
+                'bpmn-icon-end-event-message',
+                'bpmn:EndEvent',
+                'bpmn:MessageEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-signal-start',
+                'Signal start event',
+                'bpmn-icon-start-event-signal',
+                'bpmn:StartEvent',
+                'bpmn:SignalEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-signal-end',
+                'Signal end event',
+                'bpmn-icon-end-event-signal',
+                'bpmn:EndEvent',
+                'bpmn:SignalEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-error-start',
+                'Error start event',
+                'bpmn-icon-start-event-error',
+                'bpmn:StartEvent',
+                'bpmn:ErrorEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-error-end',
+                'Error end event',
+                'bpmn-icon-end-event-error',
+                'bpmn:EndEvent',
+                'bpmn:ErrorEventDefinition'
+              );
+            }
+
+            // Add Error intermediate catch / throw events to freestanding Intermediate Events
+            if (
+              target?.type === 'bpmn:IntermediateCatchEvent' ||
+              target?.type === 'bpmn:IntermediateThrowEvent'
+            ) {
+              ensureEventOption(
+                'replace-with-error-intermediate-catch',
+                'Error intermediate catch event',
+                'bpmn-icon-intermediate-event-catch-error',
+                'bpmn:IntermediateCatchEvent',
+                'bpmn:ErrorEventDefinition'
+              );
+              ensureEventOption(
+                'replace-with-error-intermediate-throw',
+                'Error intermediate throw event',
+                'bpmn-icon-intermediate-event-catch-error',
+                'bpmn:IntermediateThrowEvent',
+                'bpmn:ErrorEventDefinition'
+              );
+            }
+
+            return entries;
+          };
+        },
+      });
+
+      // Allow resizing all rectangular BPMN tasks & call activities via drag handles.
+      // Note: BpmnReplace may pass a Moddle businessObject (with `$type` instead of `type`)
+      // into `shape.resize` rule checks, so read `type` / `businessObject.$type` / `$type` safely.
+      const isResizableTask = (shape?: BpmnElementLike & { $type?: string }) => {
+        if (!shape || shape.labelTarget) return false;
+        const elementType = shape.type ?? shape.businessObject?.$type ?? shape.$type ?? '';
+        return elementType.endsWith('Task') || elementType === 'bpmn:CallActivity';
+      };
+
+      eventBus.on('resize.start', 1500, (event) => {
+        const ctx = event.context as
+          | { shape?: BpmnElementLike; minDimensions?: { width: number; height: number } }
+          | undefined;
+        if (!ctx?.shape || !isResizableTask(ctx.shape)) return;
+        ctx.minDimensions = { width: 100, height: 64 };
+      });
+
+      eventBus.on('commandStack.shape.resize.canExecute', 1500, (event) => {
+        const ctx = event.context as
+          | {
+              shape?: BpmnElementLike;
+              newBounds?: { x: number; y: number; width: number; height: number };
+            }
+          | undefined;
+        if (!ctx?.shape || !isResizableTask(ctx.shape)) return;
+        if (!ctx.newBounds) return true;
+        return ctx.newBounds.width >= 100 && ctx.newBounds.height >= 64;
+      });
+
+      // Auto-expand rectangular tasks cleanly when edited labels exceed their current bounds
+      eventBus.on('commandStack.element.updateLabel.postExecute', (event) => {
+        const ctx = event.context as
+          | { element?: BpmnElementLike; newLabel?: string }
+          | undefined;
+        const shape = ctx?.element;
+        const label = (ctx?.newLabel ?? shape?.businessObject?.name ?? '').trim();
+        if (!shape || !label || !isResizableTask(shape)) return;
+
+        const padding = 7;
+        const verticalMargin = 22; // reserve top space for task-type icon + balanced padding
+        const measure = (width: number, height: number) =>
+          textRenderer.getDimensions(label, {
+            box: { width, height },
+            align: 'center-middle',
+            padding,
+          });
+
+        const currentDims = measure(shape.width, shape.height);
+        const fitsCurrent =
+          currentDims.width <= shape.width - padding * 2 &&
+          currentDims.height <= shape.height - verticalMargin;
+        if (fitsCurrent) return;
+
+        // Grow width first (up to 260px, or wider if a single long word needs it)
+        let targetWidth = shape.width;
+        const maxPreferredWidth = Math.max(shape.width, 260);
+        let dims = currentDims;
+
+        while (
+          targetWidth < maxPreferredWidth &&
+          (dims.width > targetWidth - padding * 2 || dims.height > shape.height - verticalMargin)
+        ) {
+          targetWidth = Math.min(maxPreferredWidth, targetWidth + 16);
+          dims = measure(targetWidth, shape.height);
+        }
+
+        if (dims.width > targetWidth - padding * 2) {
+          targetWidth = Math.min(340, Math.ceil(dims.width + padding * 2 + 12));
+          dims = measure(targetWidth, shape.height);
+        }
+
+        // If text still wraps taller than the box, expand height as well
+        const targetHeight = Math.max(
+          shape.height,
+          dims.height > shape.height - verticalMargin
+            ? Math.ceil(dims.height + verticalMargin + 4)
+            : shape.height
+        );
+
+        if (targetWidth === shape.width && targetHeight === shape.height) return;
+
+        const dw = targetWidth - shape.width;
+        const dh = targetHeight - shape.height;
+        modeling.resizeShape(shape, {
+          x: Math.round(shape.x - dw / 2),
+          y: Math.round(shape.y - dh / 2),
+          width: targetWidth,
+          height: targetHeight,
+        });
+      });
 
       const syncGraph = (includeXml = false) => {
         if (!instance) return;
@@ -167,78 +429,30 @@ export default function Canvas() {
         }
       };
 
-      const buildBpmnShapeForBlock = (block: BuildingBlock): BpmnElementLike => {
-        const boProps: Record<string, unknown> = {
-          name: block.label,
-          subType: block.subType,
-          dataStructure: block.defaultAttributes.dataStructure,
-          frequencyPerDay: block.defaultAttributes.frequencyPerDay,
-          durationMinutes: block.defaultAttributes.durationMinutes,
-          hourlyRateEur: block.defaultAttributes.hourlyRateEur,
-          errorTolerance: block.defaultAttributes.errorTolerance,
-          apiAvailability: block.defaultAttributes.apiAvailability,
-          dataSensitivity: block.defaultAttributes.dataSensitivity,
-          determinismLevel: block.defaultAttributes.determinismLevel,
-          knowledgeIntensity: block.defaultAttributes.knowledgeIntensity,
-          taskComplexity: block.defaultAttributes.taskComplexity,
-          empathyRequirement: block.defaultAttributes.empathyRequirement,
-          slaMode: block.defaultAttributes.slaMode,
-        };
-        const bo = bpmnFactory.create(block.bpmnType, boProps);
-        if (block.eventDefinitionType) {
-          const evDef = bpmnFactory.create(block.eventDefinitionType);
-          bo.eventDefinitions = [evDef];
-        }
-        const isTask = block.bpmnType.endsWith('Task');
-        return elementFactory.createShape({
-          type: block.bpmnType,
-          businessObject: bo,
-          ...(isTask ? { width: 150, height: 80 } : {}),
-        });
-      };
-
-      const findPlacementTarget = (): {
-        parent: BpmnElementLike;
-        sourceShape: BpmnElementLike | null;
-        position: { x: number; y: number };
-      } => {
-        const root = canvas.getRootElement();
-        const all = elementRegistry.getAll().filter((el) => !('waypoints' in el)) as BpmnElementLike[];
-        const participant = all.find((el) => el.type === 'bpmn:Participant');
-        const parent = participant ?? root;
-
-        const currentSelectedId = useBPMStore.getState().selectedNodeId;
-        const selectedShape = currentSelectedId
-          ? (elementRegistry.get(currentSelectedId) as BpmnElementLike | undefined)
-          : undefined;
-
-        const analyzableShapes = all.filter((el) => isAnalyzableBpmnType(el.type));
-        const rightmost = analyzableShapes.reduce<BpmnElementLike | null>(
-          (acc, el) => (!acc || el.x + el.width > acc.x + acc.width ? el : acc),
-          null
-        );
-
-        const anchor = selectedShape && isAnalyzableBpmnType(selectedShape.type) ? selectedShape : rightmost;
-        if (anchor) {
-          return {
-            parent,
-            sourceShape: anchor,
-            position: {
-              x: anchor.x + anchor.width + 135,
-              y: anchor.y + anchor.height / 2,
-            },
-          };
-        }
-
+      const fitViewportWithPadding = () => {
+        canvas.zoom('fit-viewport', 'auto');
         const vb = canvas.viewbox();
-        return {
-          parent,
-          sourceShape: null,
-          position: {
-            x: Math.round(vb.x + vb.width / 3),
-            y: Math.round(vb.y + vb.height / 2),
-          },
-        };
+        if (!vb?.outer || !vb?.inner || vb.inner.width <= 0 || vb.inner.height <= 0) return;
+
+        // Keep diagram clear of the floating left BPMN palette (~64px) and bottom controls (~54px)
+        const padLeft = 86;
+        const padRight = 28;
+        const padTop = 36;
+        const padBottom = 60;
+        const availW = Math.max(200, vb.outer.width - padLeft - padRight);
+        const availH = Math.max(160, vb.outer.height - padTop - padBottom);
+        const scale = Math.min(1.15, availW / vb.inner.width, availH / vb.inner.height);
+        const scaledW = vb.inner.width * scale;
+        const scaledH = vb.inner.height * scale;
+        const extraX = Math.max(0, (availW - scaledW) / 2);
+        const extraY = Math.max(0, (availH - scaledH) / 2);
+
+        canvas.viewbox({
+          x: vb.inner.x - (padLeft + extraX) / scale,
+          y: vb.inner.y - (padTop + extraY) / scale,
+          width: vb.outer.width / scale,
+          height: vb.outer.height / scale,
+        });
       };
 
       const bridge: BpmnModelerBridge = {
@@ -246,7 +460,7 @@ export default function Canvas() {
           if (!instance) return { ok: false, error: 'Modeler nicht bereit.' };
           try {
             await instance.importXML(xml);
-            canvas.zoom('fit-viewport', 'auto');
+            fitViewportWithPadding();
             syncGraph(true);
             return { ok: true };
           } catch (err) {
@@ -266,62 +480,10 @@ export default function Canvas() {
           if (!el) return;
           modeling.updateLabel(el, label);
         },
-        updateNodeSubType: (nodeId, subType, applyDefaults = false) => {
-          const el = elementRegistry.get(nodeId);
-          if (!el) return;
-          if (applyDefaults) {
-            const d = defaultAttributesForSubType(subType);
-            modeling.updateProperties(el, {
-              subType,
-              dataStructure: d.dataStructure,
-              frequencyPerDay: d.frequencyPerDay,
-              durationMinutes: d.durationMinutes,
-              hourlyRateEur: d.hourlyRateEur,
-              errorTolerance: d.errorTolerance,
-              apiAvailability: d.apiAvailability,
-              dataSensitivity: d.dataSensitivity,
-              determinismLevel: d.determinismLevel,
-              knowledgeIntensity: d.knowledgeIntensity,
-              taskComplexity: d.taskComplexity,
-              empathyRequirement: d.empathyRequirement,
-              slaMode: d.slaMode,
-            });
-          } else {
-            modeling.updateProperties(el, { subType });
-          }
-        },
         updateNodeAttributes: (nodeId, attrs) => {
           const el = elementRegistry.get(nodeId);
           if (!el) return;
           modeling.updateProperties(el, { ...attrs });
-        },
-        addBuildingBlock: (block) => {
-          const shape = buildBpmnShapeForBlock(block);
-          const { parent, sourceShape, position } = findPlacementTarget();
-          let created: BpmnElementLike;
-          if (
-            sourceShape &&
-            sourceShape.type !== 'bpmn:EndEvent' &&
-            sourceShape.type !== 'bpmn:DataStoreReference' &&
-            block.bpmnType !== 'bpmn:StartEvent' &&
-            block.bpmnType !== 'bpmn:DataStoreReference'
-          ) {
-            try {
-              created = modeling.appendShape(sourceShape, shape, position, parent);
-            } catch {
-              created = modeling.createShape(shape, position, parent);
-            }
-          } else {
-            created = modeling.createShape(shape, position, parent);
-          }
-          if (created) {
-            selection.select(created);
-            useBPMStore.getState().setSelectedNodeId(created.id);
-          }
-        },
-        startDragBlock: (event, block) => {
-          const shape = buildBpmnShapeForBlock(block);
-          create.start(event, shape);
         },
         removeNode: (nodeId) => {
           const el = elementRegistry.get(nodeId);
@@ -345,7 +507,7 @@ export default function Canvas() {
           canvas.zoom(Math.max(0.25, Number((current / 1.2).toFixed(2))));
         },
         fitViewport: () => {
-          canvas.zoom('fit-viewport', 'auto');
+          fitViewportWithPadding();
         },
         undo: () => {
           if (commandStack.canUndo()) commandStack.undo();
@@ -526,6 +688,26 @@ export default function Canvas() {
     }
   }, [nodes, isEvaluationMode, evaluationResult, ready]);
 
+  // ── 3. Toggle pulsing highlight marker when hovering triggered Gates (R1–R7) ──
+  useEffect(() => {
+    const instance = modelerRef.current;
+    if (!instance || !ready) return;
+
+    const elementRegistry = instance.get<ElementRegistryService>('elementRegistry');
+    const canvas = instance.get<CanvasService>('canvas');
+    const highlightedSet = new Set(highlightedNodeIds);
+
+    for (const el of elementRegistry.getAll()) {
+      if ('waypoints' in el) continue;
+      const shape = el as BpmnElementLike;
+      if (highlightedSet.has(shape.id)) {
+        canvas.addMarker(shape, 'kmu-gate-highlight');
+      } else {
+        canvas.removeMarker(shape, 'kmu-gate-highlight');
+      }
+    }
+  }, [highlightedNodeIds, ready, nodes, isEvaluationMode]);
+
   // Re-fit when evaluation drawer toggles height
   useEffect(() => {
     if (!ready) return;
@@ -557,13 +739,13 @@ export default function Canvas() {
                 </span>
               </div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                Koordiniert Delegation, Routing und HITL-Freigaben über dem BPMN-Prozess
+                Koordiniert Delegation, Routing und Human-in-the-Loop-Freigaben über dem BPMN-Prozess
               </div>
             </div>
             {evaluationResult.hitlGates.length > 0 && (
               <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-semibold whitespace-nowrap">
                 <UserCheck size={12} />
-                {evaluationResult.hitlGates.length} HITL-Gate(s)
+                {evaluationResult.hitlGates.length} Human-in-the-Loop-Gate(s)
               </div>
             )}
           </div>
@@ -579,9 +761,8 @@ export default function Canvas() {
               BPMN 2.0 Prozess modellieren
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Nutzen Sie die <strong>offizielle BPMN 2.0 Werkzeugleiste</strong> links auf der Arbeitsfläche, die{' '}
-              <strong>Prozess-Bausteine</strong> in der linken Seitenleiste oder laden Sie oben eine{' '}
-              <strong>KMU-Vorlage</strong>.
+              Nutzen Sie die <strong>offizielle BPMN 2.0 Werkzeugleiste</strong> links auf der Arbeitsfläche oder laden
+              Sie oben eine <strong>KMU-Vorlage</strong>.
             </p>
           </div>
         </div>

@@ -5,13 +5,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
   BPMFlowNode,
   BPMNodeAttributes,
-  BuildingBlock,
-  NodeSubType,
   ProcessEdge,
   SystemEvaluationResult,
 } from '@/types/bpm';
-import { SUBTYPE_CATEGORY } from '@/types/bpm';
-import { defaultAttributesForSubType } from '@/lib/bpmnAdapter';
 import { evaluateSystem } from '@/lib/recommenderEngine';
 import { EMPTY_BPMN_XML, PROCESS_PRESETS } from '@/data/presets';
 
@@ -20,10 +16,7 @@ export interface BpmnModelerBridge {
   importXml: (xml: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   saveXml: () => Promise<string>;
   updateNodeLabel: (nodeId: string, label: string) => void;
-  updateNodeSubType: (nodeId: string, subType: NodeSubType, applyDefaults?: boolean) => void;
   updateNodeAttributes: (nodeId: string, attrs: Partial<BPMNodeAttributes>) => void;
-  addBuildingBlock: (block: BuildingBlock) => void;
-  startDragBlock: (event: MouseEvent | TouchEvent, block: BuildingBlock) => void;
   removeNode: (nodeId: string) => void;
   selectNode: (nodeId: string | null) => void;
   zoomIn: () => void;
@@ -49,14 +42,14 @@ interface BPMStore {
 
   // Node mutations (delegated to bpmn-js modeling service so undo/redo & XML export stay in sync)
   updateNodeLabel: (nodeId: string, label: string) => void;
-  updateNodeSubType: (nodeId: string, subType: NodeSubType, applyDefaults?: boolean) => void;
   updateNodeAttributes: (nodeId: string, attrs: Partial<BPMNodeAttributes>) => void;
-  addBuildingBlock: (block: BuildingBlock) => void;
   removeNode: (nodeId: string) => void;
 
-  // Selection
+  // Selection & Gate hover highlighting
   selectedNodeId: string | null;
   setSelectedNodeId: (id: string | null) => void;
+  highlightedNodeIds: string[];
+  setHighlightedNodeIds: (ids: string[]) => void;
 
   // Evaluation mode
   isEvaluationMode: boolean;
@@ -94,6 +87,7 @@ function evaluate(nodes: BPMFlowNode[], edges: ProcessEdge[]) {
 const EMPTY_EVAL = {
   isEvaluationMode: false,
   evaluationResult: null,
+  highlightedNodeIds: [] as string[],
 };
 
 export const useBPMStore = create<BPMStore>()(
@@ -145,31 +139,6 @@ export const useBPMStore = create<BPMStore>()(
         }
       },
 
-      updateNodeSubType: (nodeId, subType, applyDefaults = false) => {
-        const bridge = get().modelerBridge;
-        if (bridge) {
-          bridge.updateNodeSubType(nodeId, subType, applyDefaults);
-        } else {
-          const category = SUBTYPE_CATEGORY[subType];
-          const defaults = defaultAttributesForSubType(subType);
-          set((state) => ({
-            nodes: state.nodes.map((n) =>
-              n.id === nodeId
-                ? {
-                    ...n,
-                    data: {
-                      ...n.data,
-                      subType,
-                      category,
-                      attributes: applyDefaults ? defaults : n.data.attributes,
-                    },
-                  }
-                : n
-            ),
-          }));
-        }
-      },
-
       updateNodeAttributes: (nodeId, attrs) => {
         const bridge = get().modelerBridge;
         if (bridge) {
@@ -185,16 +154,16 @@ export const useBPMStore = create<BPMStore>()(
         }
       },
 
-      addBuildingBlock: (block) => {
-        get().modelerBridge?.addBuildingBlock(block);
-      },
-
       removeNode: (nodeId) => {
         get().modelerBridge?.removeNode(nodeId);
       },
 
       setSelectedNodeId: (id) => {
         set({ selectedNodeId: id });
+      },
+
+      setHighlightedNodeIds: (ids) => {
+        set({ highlightedNodeIds: ids });
       },
 
       runEvaluation: () => {

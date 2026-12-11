@@ -1,20 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useBPMStore } from '@/store/bpmStore';
-import {
-  TARGET_ARCHITECTURE_COLORS,
-  TARGET_ARCHITECTURE_SHORT_LABELS,
-  TOPOLOGY_LABELS,
-  getExecutionModeInfo,
-} from '@/types/bpm';
+import { TOPOLOGY_LABELS } from '@/types/bpm';
 import type { SystemEvaluationResult } from '@/types/bpm';
 import {
   ChevronDown,
   ChevronUp,
   Network,
   ShieldAlert,
-  Gauge,
 } from 'lucide-react';
 
 export default function ExecutivePanel() {
@@ -71,22 +65,25 @@ export default function ExecutivePanel() {
 
 function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
   const nodes = useBPMStore((s) => s.nodes);
+  const setHighlightedNodeIds = useBPMStore((s) => s.setHighlightedNodeIds);
   const topo = result.topologyRecommendation;
   const sortedNodes = [...nodes].sort((a, b) => a.position.x - b.position.x);
 
-  const roleCounts = sortedNodes.reduce(
+  useEffect(() => {
+    return () => setHighlightedNodeIds([]);
+  }, [setHighlightedNodeIds]);
+
+  const roleNodeIds = sortedNodes.reduce(
     (acc, n) => {
       const ta = result.nodeRecommendations[n.id]?.targetArchitecture;
-      if (ta === 'single_agent' || ta === 'multi_agent') acc.ai += 1;
-      else if (ta === 'hitl_human_assisted_agent' || ta === 'hitl_agent_assisted_human') acc.hitl += 1;
-      else if (ta === 'bpms_classic' || ta === 'rpa') acc.classic += 1;
-      else acc.human += 1;
+      if (ta === 'single_agent' || ta === 'multi_agent') acc.ai.push(n.id);
+      else if (ta === 'hitl_human_assisted_agent' || ta === 'hitl_agent_assisted_human') acc.hitl.push(n.id);
+      else if (ta === 'bpms_classic' || ta === 'rpa') acc.classic.push(n.id);
+      else acc.human.push(n.id);
       return acc;
     },
-    { ai: 0, hitl: 0, classic: 0, human: 0 }
+    { ai: [] as string[], hitl: [] as string[], classic: [] as string[], human: [] as string[] }
   );
-
-  const lc = result.latencyCostSummary;
 
   // Group triggered gates by ruleId (R1–R7) so each gate appears only once with a compact count badge
   const groupedGates = Array.from(
@@ -96,19 +93,23 @@ function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
           string,
           {
             gate: SystemEvaluationResult['triggeredGatesSummary'][number]['gate'];
+            nodeIds: string[];
             nodeLabels: string[];
             count: number;
           }
         >
-      >((map, { nodeLabel, gate }) => {
+      >((map, { nodeId, nodeLabel, gate }) => {
         const existing = map.get(gate.ruleId);
         if (existing) {
           existing.count += 1;
+          if (!existing.nodeIds.includes(nodeId)) {
+            existing.nodeIds.push(nodeId);
+          }
           if (!existing.nodeLabels.includes(nodeLabel)) {
             existing.nodeLabels.push(nodeLabel);
           }
         } else {
-          map.set(gate.ruleId, { gate, nodeLabels: [nodeLabel], count: 1 });
+          map.set(gate.ruleId, { gate, nodeIds: [nodeId], nodeLabels: [nodeLabel], count: 1 });
         }
         return map;
       }, new Map())
@@ -116,12 +117,12 @@ function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
   ).sort((a, b) => a.gate.ruleId.localeCompare(b.gate.ruleId));
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Col 1: Topology & Role Distribution */}
       <div className="space-y-3">
         <div className="rounded-lg p-3 bg-gradient-to-br from-pink-50 to-purple-50 dark:from-pink-950/30 dark:to-purple-950/30">
           <div className="text-[10px] uppercase font-bold tracking-wider text-pink-600 dark:text-pink-400">
-            Empfohlene Topologie
+            Zusammenfassende Empfehlung
           </div>
           <div className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
             {TOPOLOGY_LABELS[topo.pattern]}
@@ -129,10 +130,30 @@ function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
           <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">{topo.description}</p>
         </div>
         <div className="grid grid-cols-4 gap-1.5 text-[11px]">
-          <Stat label="🤖 KI-Agent" value={String(roleCounts.ai)} />
-          <Stat label="🤝 HITL" value={String(roleCounts.hitl)} />
-          <Stat label="⚙️ BPMS/RPA" value={String(roleCounts.classic)} />
-          <Stat label="👤 Mensch" value={String(roleCounts.human)} />
+          <Stat
+            label="🤖 KI-Agent"
+            value={String(roleNodeIds.ai.length)}
+            nodeIds={roleNodeIds.ai}
+            onHighlight={setHighlightedNodeIds}
+          />
+          <Stat
+            label="🤝 Human-in-the-Loop"
+            value={String(roleNodeIds.hitl.length)}
+            nodeIds={roleNodeIds.hitl}
+            onHighlight={setHighlightedNodeIds}
+          />
+          <Stat
+            label="⚙️ BPMS/RPA"
+            value={String(roleNodeIds.classic.length)}
+            nodeIds={roleNodeIds.classic}
+            onHighlight={setHighlightedNodeIds}
+          />
+          <Stat
+            label="👤 Mensch"
+            value={String(roleNodeIds.human.length)}
+            nodeIds={roleNodeIds.human}
+            onHighlight={setHighlightedNodeIds}
+          />
         </div>
       </div>
 
@@ -146,13 +167,15 @@ function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
           <div className="text-[10.5px] text-slate-500">Keine Hard-Constraints im Prozess ausgelöst.</div>
         ) : (
           <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-            {groupedGates.map(({ gate, nodeLabels, count }) => (
+            {groupedGates.map(({ gate, nodeIds, nodeLabels, count }) => (
               <div
                 key={gate.ruleId}
-                className={`rounded-md p-2 text-[10px] leading-snug border ${
+                onMouseEnter={() => setHighlightedNodeIds(nodeIds)}
+                onMouseLeave={() => setHighlightedNodeIds([])}
+                className={`rounded-md p-2 text-[10px] leading-snug border cursor-pointer transition-colors ${
                   gate.severity === 'hard_constraint'
-                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-                    : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200 hover:bg-rose-500/20 hover:border-rose-400/70'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-200 hover:bg-amber-500/20 hover:border-amber-400/70'
                 }`}
               >
                 <div className="font-bold flex items-center justify-between gap-1.5">
@@ -181,73 +204,34 @@ function ArchitectureTab({ result }: { result: SystemEvaluationResult }) {
           </div>
         )}
       </div>
-
-      {/* Col 3: Dimension D (Latency-Cost Strategy) */}
-      <div className="space-y-2.5">
-        <div className="rounded-lg bg-slate-50 dark:bg-zinc-800 p-2.5 space-y-1.5">
-          <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-            <Gauge size={12} className="text-violet-400" />
-            Latenz-Kosten-Strategie (Dim. D)
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-            <div className="rounded bg-zinc-900/70 px-2 py-1 text-slate-300">
-              ⚡ Echtzeit: <strong className="text-white">{lc.realtimeCount}</strong> (Sync-HITL: {lc.syncHitlCount})
-            </div>
-            <div className="rounded bg-zinc-900/70 px-2 py-1 text-slate-300">
-              📦 Batch: <strong className="text-white">{lc.batchCount}</strong> (Async-HITL: {lc.asyncHitlCount})
-            </div>
-          </div>
-          <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">{lc.dominantStrategy}</div>
-        </div>
-      </div>
-
-      {/* Col 4: Process Chain with Target Architectures, Agency Levels & Add-ons */}
-      <div>
-        <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-          Ziel-Architektur & Agency (A1–A5) je Schritt
-        </div>
-        <ol className="space-y-1.5">
-          {sortedNodes.map((n, i) => {
-            const rec = result.nodeRecommendations[n.id];
-            const execInfo = getExecutionModeInfo(n, rec);
-            return (
-              <li key={n.id} className="flex items-center gap-1.5 text-[10.5px]">
-                <span className="w-4 text-slate-400 text-right">{i + 1}.</span>
-                {rec && (
-                  <span
-                    className="px-1.5 py-0.5 rounded text-white text-[9.5px] font-bold whitespace-nowrap"
-                    style={{ backgroundColor: TARGET_ARCHITECTURE_COLORS[rec.targetArchitecture] }}
-                    title={execInfo.detailLabel}
-                  >
-                    {TARGET_ARCHITECTURE_SHORT_LABELS[rec.targetArchitecture]}
-                    {rec.humanAgencyLevel !== 'N/A' && rec.humanAgencyLevel !== 'HUMAN_ONLY'
-                      ? ` (${rec.humanAgencyLevel})`
-                      : ''}
-                  </span>
-                )}
-                {rec && rec.addons.length > 0 && (
-                  <span className="px-1 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-semibold whitespace-nowrap">
-                    +{rec.addons.length} Add-on{rec.addons.length > 1 ? 's' : ''}
-                  </span>
-                )}
-                <span className="truncate text-slate-600 dark:text-slate-300">{n.data.label}</span>
-              </li>
-            );
-          })}
-          {sortedNodes.length === 0 && <li className="text-[11px] text-slate-500">Keine Schritte im Prozess.</li>}
-        </ol>
-      </div>
     </div>
   );
 }
 
 // ─── Small UI pieces ─────────────────────────────────────────────────────────
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  nodeIds,
+  onHighlight,
+}: {
+  label: string;
+  value: string;
+  nodeIds: string[];
+  onHighlight: (ids: string[]) => void;
+}) {
+  const hasNodes = nodeIds.length > 0;
   return (
-    <div className="flex-1 rounded-lg bg-slate-50 dark:bg-zinc-800 p-2">
-      <div className="text-[9px] text-slate-500">{label}</div>
-      <div className="text-base font-bold text-slate-900 dark:text-slate-100">{value}</div>
+    <div
+      onMouseEnter={() => hasNodes && onHighlight(nodeIds)}
+      onMouseLeave={() => onHighlight([])}
+      className={`flex-1 flex flex-col justify-between rounded-lg bg-slate-50 dark:bg-zinc-800 p-2 border border-transparent transition-colors ${
+        hasNodes ? 'cursor-pointer hover:border-rose-400/60 hover:bg-slate-100 dark:hover:bg-zinc-700/80' : ''
+      }`}
+    >
+      <div className="text-[9px] leading-tight text-slate-500">{label}</div>
+      <div className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{value}</div>
     </div>
   );
 }

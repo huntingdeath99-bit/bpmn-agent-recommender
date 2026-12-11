@@ -25,7 +25,7 @@ export const EMPTY_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </bpmn:definitions>`;
 
 // ─── Preset 1: Rechnungseingang & ERP-Verbuchung (Finanzen) ──────────────────
-// Demonstriert: R1+R7 (BPMS bei 120×/Tag SAP-Buchung & RPA beim XOR-Gateway),
+// Demonstriert: R1+R7 (BPMS bei 120×/Tag ERP-Buchung & RPA beim XOR-Gateway),
 // R2 (Bottleneck Relocation vor inv_2), R3 (Ermessen bei Freigabe → A5),
 // R4+R5 (High-Stakes + Komplexität bei Bestellabgleich → HITL A4 + RAG/CP5/XAI), R6 (PII → On-Premise LLM).
 
@@ -48,9 +48,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="40"
       kmu:durationMinutes="2"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="2"
@@ -66,9 +64,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="40"
       kmu:durationMinutes="15"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="2"
@@ -84,9 +80,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="semi_structured"
       kmu:frequencyPerDay="40"
       kmu:durationMinutes="10"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="legacy_db_csv"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="4"
@@ -102,9 +96,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="40"
       kmu:durationMinutes="3"
-      kmu:hourlyRateEur="65"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="1"
       kmu:knowledgeIntensity="2"
@@ -121,9 +113,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="15"
       kmu:durationMinutes="10"
-      kmu:hourlyRateEur="85"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="4"
       kmu:knowledgeIntensity="4"
@@ -139,9 +129,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="120"
       kmu:durationMinutes="4"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="legacy_db_csv"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="1"
       kmu:knowledgeIntensity="1"
@@ -247,7 +235,7 @@ const INVOICE_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
 // ─── Preset 2: Technischer Kundenservice & Ticket-Triage (Support) ───────────
 // Demonstriert: Echtzeit-SLA (Dim. D: Fast-Tier & Sync-HITL), R5+K3 (Multi-Agent + RAG
 // mit Routing/Triage bei Wissenssuche), vollständige XOR-Verzweigung mit 2nd-Level-Eskalation
-// (R3 Empathie = 5 & R5 Komplexität = 5 → HITL Agent-Assisted Human A5) sowie R1+R7 (BPMS bei CRM).
+// (R3 Empathie = 5 & R5 Komplexität = 5 → HITL Agent-Assisted Human A5) sowie R1+R7 (BPMS bei Ticketsystem).
 
 const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions
@@ -268,9 +256,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="60"
       kmu:durationMinutes="3"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="high"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="2"
@@ -286,9 +272,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="60"
       kmu:durationMinutes="6"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="high"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="3"
@@ -304,9 +288,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="55"
       kmu:durationMinutes="15"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="high"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="4"
       kmu:knowledgeIntensity="5"
@@ -322,9 +304,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="semi_structured"
       kmu:frequencyPerDay="55"
       kmu:durationMinutes="4"
-      kmu:hourlyRateEur="65"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="3"
@@ -341,9 +321,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="45"
       kmu:durationMinutes="10"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="high"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="4"
       kmu:knowledgeIntensity="4"
@@ -359,9 +337,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="unstructured"
       kmu:frequencyPerDay="10"
       kmu:durationMinutes="25"
-      kmu:hourlyRateEur="85"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="5"
       kmu:knowledgeIntensity="5"
@@ -377,9 +353,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="110"
       kmu:durationMinutes="3"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="1"
       kmu:knowledgeIntensity="1"
@@ -491,7 +465,7 @@ const SUPPORT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </bpmn:definitions>`;
 
 // ─── Preset 3: Angebotskalkulation & Sonderfreigabe (Vertrieb) ───────────────
-// Demonstriert: RAG + Multi-Agent bei komplexer Kalkulation (R5), R1 (RPA bei Standard-CRM &
+// Demonstriert: RAG + Multi-Agent bei komplexer Kalkulation (R5), R1 (RPA bei Vertriebssystem &
 // Rabatt-Schwelle), R3+R4+R5+R6+R7 (Long-Tail 2×/Tag bei GF-Sonderfreigabe).
 
 const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -513,9 +487,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="semi_structured"
       kmu:frequencyPerDay="12"
       kmu:durationMinutes="3"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="3"
       kmu:knowledgeIntensity="2"
@@ -531,9 +503,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="semi_structured"
       kmu:frequencyPerDay="12"
       kmu:durationMinutes="20"
-      kmu:hourlyRateEur="65"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="4"
       kmu:knowledgeIntensity="4"
@@ -549,9 +519,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="semi_structured"
       kmu:frequencyPerDay="12"
       kmu:durationMinutes="30"
-      kmu:hourlyRateEur="75"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="legacy_db_csv"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="4"
       kmu:knowledgeIntensity="4"
@@ -567,9 +535,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="12"
       kmu:durationMinutes="5"
-      kmu:hourlyRateEur="85"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="1"
       kmu:knowledgeIntensity="2"
@@ -586,9 +552,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="2"
       kmu:durationMinutes="12"
-      kmu:hourlyRateEur="120"
       kmu:errorTolerance="critical_zero_tolerance"
-      kmu:apiAvailability="no_api_ui_only"
       kmu:dataSensitivity="strictly_confidential_pii"
       kmu:determinismLevel="5"
       kmu:knowledgeIntensity="4"
@@ -604,9 +568,7 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       kmu:dataStructure="structured"
       kmu:frequencyPerDay="12"
       kmu:durationMinutes="8"
-      kmu:hourlyRateEur="55"
       kmu:errorTolerance="medium"
-      kmu:apiAvailability="modern_rest_graphql"
       kmu:dataSensitivity="internal"
       kmu:determinismLevel="2"
       kmu:knowledgeIntensity="1"
@@ -709,6 +671,312 @@ const SALES_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
 
+// ─── Preset 4: Antragsprüfung & Stammdatenanlage (Allgemein) ─────────────────
+// Demonstriert: BPMN 2.0 Datenobjekte (DataObjectReference), Datenspeicher
+// (DataStoreReference), Data Input/Output Associations & 2 Service Tasks.
+
+const SUPPLIER_ONBOARDING_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:kmu="http://kmu-recommender.local/schema/bpmn/kmu"
+  id="Definitions_Onboarding"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_Onboarding">
+    <bpmn:participant id="Participant_Onboarding" name="Antragsprüfung &amp; Stammdatenanlage (Allgemein)" processRef="Process_Onboarding" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Onboarding" name="Antragsprüfung &amp; Stammdatenanlage" isExecutable="false">
+    <bpmn:startEvent id="onb_1" name="Antrag eingegangen"
+      kmu:subType="event_input"
+      kmu:dataStructure="unstructured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="2"
+      kmu:errorTolerance="medium"
+      kmu:dataSensitivity="internal"
+      kmu:determinismLevel="3"
+      kmu:knowledgeIntensity="2"
+      kmu:taskComplexity="2"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="batch">
+      <bpmn:outgoing>onb_e1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_onb1" />
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="onb_2" name="Unterlagen prüfen"
+      kmu:subType="manual_task"
+      kmu:dataStructure="unstructured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="18"
+      kmu:errorTolerance="medium"
+      kmu:dataSensitivity="internal"
+      kmu:determinismLevel="4"
+      kmu:knowledgeIntensity="4"
+      kmu:taskComplexity="4"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="batch">
+      <bpmn:incoming>onb_e1</bpmn:incoming>
+      <bpmn:outgoing>onb_e2</bpmn:outgoing>
+      <bpmn:property id="Property_onb2" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DataInputAssoc_onb2">
+        <bpmn:sourceRef>DataObjRef_1</bpmn:sourceRef>
+        <bpmn:targetRef>Property_onb2</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="onb_3" name="Daten automatisch prüfen"
+      kmu:subType="info_system"
+      kmu:dataStructure="structured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="2"
+      kmu:errorTolerance="medium"
+      kmu:dataSensitivity="internal"
+      kmu:determinismLevel="1"
+      kmu:knowledgeIntensity="1"
+      kmu:taskComplexity="1"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="realtime">
+      <bpmn:incoming>onb_e2</bpmn:incoming>
+      <bpmn:outgoing>onb_e3</bpmn:outgoing>
+      <bpmn:property id="Property_onb3" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DataInputAssoc_onb3">
+        <bpmn:sourceRef>DataStore_1</bpmn:sourceRef>
+        <bpmn:targetRef>Property_onb3</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="DataOutputAssoc_onb3">
+        <bpmn:targetRef>DataObjRef_2</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="onb_4" name="Prüfung auffällig?"
+      kmu:subType="decision_branch"
+      kmu:dataStructure="structured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="2"
+      kmu:errorTolerance="critical_zero_tolerance"
+      kmu:dataSensitivity="strictly_confidential_pii"
+      kmu:determinismLevel="1"
+      kmu:knowledgeIntensity="2"
+      kmu:taskComplexity="2"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="batch">
+      <bpmn:incoming>onb_e3</bpmn:incoming>
+      <bpmn:outgoing>onb_e4</bpmn:outgoing>
+      <bpmn:outgoing>onb_e6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="onb_5" name="Manuelle Freigabe"
+      kmu:subType="approval"
+      kmu:dataStructure="semi_structured"
+      kmu:frequencyPerDay="6"
+      kmu:durationMinutes="12"
+      kmu:errorTolerance="critical_zero_tolerance"
+      kmu:dataSensitivity="strictly_confidential_pii"
+      kmu:determinismLevel="4"
+      kmu:knowledgeIntensity="4"
+      kmu:taskComplexity="4"
+      kmu:empathyRequirement="4"
+      kmu:slaMode="batch">
+      <bpmn:incoming>onb_e4</bpmn:incoming>
+      <bpmn:outgoing>onb_e5</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="onb_6" name="Stammdaten anlegen"
+      kmu:subType="info_system"
+      kmu:dataStructure="structured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="3"
+      kmu:errorTolerance="critical_zero_tolerance"
+      kmu:dataSensitivity="strictly_confidential_pii"
+      kmu:determinismLevel="1"
+      kmu:knowledgeIntensity="1"
+      kmu:taskComplexity="2"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="batch">
+      <bpmn:incoming>onb_e5</bpmn:incoming>
+      <bpmn:incoming>onb_e6</bpmn:incoming>
+      <bpmn:outgoing>onb_e7</bpmn:outgoing>
+      <bpmn:property id="Property_onb6" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DataInputAssoc_onb6">
+        <bpmn:sourceRef>DataObjRef_2</bpmn:sourceRef>
+        <bpmn:targetRef>Property_onb6</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="DataOutputAssoc_onb6">
+        <bpmn:targetRef>DataStore_2</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="onb_end" name="Vorgang abgeschlossen">
+      <bpmn:incoming>onb_e7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:dataObjectReference id="DataObjRef_1" name="Antragsunterlagen" dataObjectRef="DataObj_1" />
+    <bpmn:dataObject id="DataObj_1" />
+
+    <bpmn:dataObjectReference id="DataObjRef_2" name="Prüfergebnis" dataObjectRef="DataObj_2" />
+    <bpmn:dataObject id="DataObj_2" />
+
+    <bpmn:dataStoreReference id="DataStore_1" name="Prüfdatenbank"
+      kmu:subType="info_system"
+      kmu:dataStructure="structured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="1"
+      kmu:errorTolerance="medium"
+      kmu:dataSensitivity="internal"
+      kmu:determinismLevel="1"
+      kmu:knowledgeIntensity="2"
+      kmu:taskComplexity="1"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="realtime" />
+
+    <bpmn:dataStoreReference id="DataStore_2" name="Stammdatenbank"
+      kmu:subType="info_system"
+      kmu:dataStructure="structured"
+      kmu:frequencyPerDay="20"
+      kmu:durationMinutes="2"
+      kmu:errorTolerance="critical_zero_tolerance"
+      kmu:dataSensitivity="strictly_confidential_pii"
+      kmu:determinismLevel="1"
+      kmu:knowledgeIntensity="1"
+      kmu:taskComplexity="1"
+      kmu:empathyRequirement="1"
+      kmu:slaMode="batch" />
+
+    <bpmn:sequenceFlow id="onb_e1" sourceRef="onb_1" targetRef="onb_2" />
+    <bpmn:sequenceFlow id="onb_e2" sourceRef="onb_2" targetRef="onb_3" />
+    <bpmn:sequenceFlow id="onb_e3" sourceRef="onb_3" targetRef="onb_4" />
+    <bpmn:sequenceFlow id="onb_e4" name="Ja" sourceRef="onb_4" targetRef="onb_5" />
+    <bpmn:sequenceFlow id="onb_e5" name="Freigegeben" sourceRef="onb_5" targetRef="onb_6" />
+    <bpmn:sequenceFlow id="onb_e6" name="Nein" sourceRef="onb_4" targetRef="onb_6" />
+    <bpmn:sequenceFlow id="onb_e7" sourceRef="onb_6" targetRef="onb_end" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Onboarding">
+    <bpmndi:BPMNPlane id="BPMNPlane_Onboarding" bpmnElement="Collaboration_Onboarding">
+      <bpmndi:BPMNShape id="Participant_Onboarding_di" bpmnElement="Participant_Onboarding" isHorizontal="true">
+        <dc:Bounds x="140" y="70" width="1340" height="420" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_1_di" bpmnElement="onb_1">
+        <dc:Bounds x="200" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="168" y="266" width="100" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_2_di" bpmnElement="onb_2">
+        <dc:Bounds x="300" y="200" width="156" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_3_di" bpmnElement="onb_3">
+        <dc:Bounds x="534" y="200" width="156" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_4_di" bpmnElement="onb_4" isMarkerVisible="true">
+        <dc:Bounds x="765" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="748" y="190" width="84" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_5_di" bpmnElement="onb_5">
+        <dc:Bounds x="870" y="350" width="164" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_6_di" bpmnElement="onb_6">
+        <dc:Bounds x="1144" y="200" width="156" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="onb_end_di" bpmnElement="onb_end">
+        <dc:Bounds x="1382" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1354" y="266" width="92" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjRef_1_di" bpmnElement="DataObjRef_1">
+        <dc:Bounds x="360" y="102" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="320" y="82" width="116" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjRef_2_di" bpmnElement="DataObjRef_2">
+        <dc:Bounds x="934" y="102" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="900" y="82" width="104" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStore_1_di" bpmnElement="DataStore_1">
+        <dc:Bounds x="587" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="552" y="422" width="120" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStore_2_di" bpmnElement="DataStore_2">
+        <dc:Bounds x="1230" y="102" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1190" y="82" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="onb_e1_di" bpmnElement="onb_e1">
+        <di:waypoint x="236" y="240" />
+        <di:waypoint x="300" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e2_di" bpmnElement="onb_e2">
+        <di:waypoint x="456" y="240" />
+        <di:waypoint x="534" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e3_di" bpmnElement="onb_e3">
+        <di:waypoint x="690" y="240" />
+        <di:waypoint x="765" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e4_di" bpmnElement="onb_e4">
+        <di:waypoint x="790" y="265" />
+        <di:waypoint x="790" y="390" />
+        <di:waypoint x="870" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="798" y="318" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e5_di" bpmnElement="onb_e5">
+        <di:waypoint x="1034" y="390" />
+        <di:waypoint x="1222" y="390" />
+        <di:waypoint x="1222" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1098" y="368" width="66" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e6_di" bpmnElement="onb_e6">
+        <di:waypoint x="815" y="240" />
+        <di:waypoint x="1144" y="240" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="948" y="218" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="onb_e7_di" bpmnElement="onb_e7">
+        <di:waypoint x="1300" y="240" />
+        <di:waypoint x="1382" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataInputAssoc_onb2_di" bpmnElement="DataInputAssoc_onb2">
+        <di:waypoint x="378" y="152" />
+        <di:waypoint x="378" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataInputAssoc_onb3_di" bpmnElement="DataInputAssoc_onb3">
+        <di:waypoint x="612" y="365" />
+        <di:waypoint x="612" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataOutputAssoc_onb3_di" bpmnElement="DataOutputAssoc_onb3">
+        <di:waypoint x="612" y="200" />
+        <di:waypoint x="612" y="127" />
+        <di:waypoint x="934" y="127" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataInputAssoc_onb6_di" bpmnElement="DataInputAssoc_onb6">
+        <di:waypoint x="970" y="127" />
+        <di:waypoint x="1180" y="127" />
+        <di:waypoint x="1180" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataOutputAssoc_onb6_di" bpmnElement="DataOutputAssoc_onb6">
+        <di:waypoint x="1255" y="200" />
+        <di:waypoint x="1255" y="152" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+
 // ─── Export All Presets ──────────────────────────────────────────────────────
 
 export const PROCESS_PRESETS: ProcessPreset[] = [
@@ -732,5 +1000,12 @@ export const PROCESS_PRESETS: ProcessPreset[] = [
     description: 'Vertrieb (BPMN 2.0, K1–K11) — Multi-Agent Kalkulation, RPA-Routing & Long-Tail-GF-Freigabe (R7)',
     icon: 'TrendingUp',
     bpmnXml: SALES_BPMN_XML,
+  },
+  {
+    id: 'supplier_onboarding',
+    title: 'Antragsprüfung & Stammdatenanlage',
+    description: 'Allgemein (BPMN 2.0, K1–K11) — Mit Datenobjekten, Datenspeichern & 2 Service Tasks',
+    icon: 'Database',
+    bpmnXml: SUPPLIER_ONBOARDING_BPMN_XML,
   },
 ];

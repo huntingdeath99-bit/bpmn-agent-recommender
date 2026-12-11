@@ -42,6 +42,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local thesis reference PDFs (keep local, do not commit to repo)
+# local thesis reference PDFs & temp lock files (keep local, do not commit to repo)
 /Quellen/
 /quellen/
+~$*.docx

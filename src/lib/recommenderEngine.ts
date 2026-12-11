@@ -22,8 +22,6 @@ import type {
 } from '@/types/bpm';
 import {
   HUMAN_AGENCY_LABELS,
-  ORCHESTRATION_PATTERN_LABELS,
-  TARGET_ARCHITECTURE_LABELS,
 } from '@/types/bpm';
 import { computeGraphMetrics } from '@/lib/bpmnAdapter';
 
@@ -170,7 +168,7 @@ export const ARCHITECTURE_WEIGHT_MATRIX: Record<TargetArchitecture, Record<Crite
 const ADDON_DEFINITIONS: Record<AddonId, { label: string; defaultReason: string }> = {
   rag: {
     label: 'RAG (Retrieval-Augmented Generation)',
-    defaultReason: 'Hohe Wissensintensität (K3 ≥ 4): dynamischer Abgleich mit Richtlinien & Fachdokumenten inkl. Quellenpflicht.',
+    defaultReason: 'Hohes benötigtes Vorwissen (K3 ≥ 4): dynamischer Abgleich mit Richtlinien & Fachdokumenten inkl. Quellenpflicht.',
   },
   cruda_archive: {
     label: 'CRUDA-Archivierung',
@@ -337,7 +335,7 @@ function runGatekeeper(node: BPMFlowNode, metrics: GraphNodeMetrics): GateEvalua
       severity: 'hard_constraint',
       blockedArchitectures: blocked,
       reason:
-        `Hoher Empathie-/Ermessensbedarf (K9 = ${a.empathyRequirement} ≥ 4): Voll- und teilautonome Systeme (A1–A4) gesperrt. ` +
+        `Hohe menschliche Notwendigkeit (Empathie / Ermessen, K9 = ${a.empathyRequirement} ≥ 4): Voll- und teilautonome Systeme (A1–A4) gesperrt. ` +
         'Erzwingt Human-Driven (A5) oder Only Human.',
     });
   }
@@ -356,7 +354,7 @@ function runGatekeeper(node: BPMFlowNode, metrics: GraphNodeMetrics): GateEvalua
       forcedAddons: ['audit_trail_xai', 'cp5_controls'],
       reason:
         'High-Stakes-Entscheidungsrisiko (K7 = Haftung / Compliance): Autonome KI-Ausführung (A1/A2) gesperrt. ' +
-        'Erzwingt mindestens Agent-Assisted HITL (A4) sowie Audit-Trail (XAI) & CP5-Kontrollen.',
+        'Erzwingt mindestens Agent-Assisted Human-in-the-Loop (A4) sowie Audit-Trail (XAI) & CP5-Kontrollen.',
     });
   }
 
@@ -371,7 +369,7 @@ function runGatekeeper(node: BPMFlowNode, metrics: GraphNodeMetrics): GateEvalua
       blockedArchitectures: blocked,
       reason:
         `Hohe Aufgabenkomplexität (K4 = ${a.taskComplexity} ≥ 4): Monolithischer Single-Agent & RPA gesperrt ` +
-        '(Erfolgsrate bricht bei Komplexität 4–5 ein). Erzwingt Zerlegung (Multi-Agent) oder HITL.',
+        '(Erfolgsrate bricht bei Komplexität 4–5 ein). Erzwingt Zerlegung (Multi-Agent) oder Human-in-the-Loop.',
     });
   }
 
@@ -461,7 +459,7 @@ function mapToLegacyArchetype(
   node: BPMFlowNode,
   incomingNodes: BPMFlowNode[]
 ): AgentArchetype {
-  const { subType, category, attributes } = node.data;
+  const { category, attributes } = node.data;
   const followsTrigger = incomingNodes.some((n) => n.data.category === 'trigger');
 
   switch (targetArchitecture) {
@@ -475,20 +473,20 @@ function mapToLegacyArchetype(
     case 'hitl_agent_assisted_human':
       return 'decision_copilot_hitl';
     case 'multi_agent':
-      if (attributes.knowledgeIntensity >= 4 || subType === 'research' || subType === 'document_check') {
+      if (attributes.knowledgeIntensity >= 4) {
         return 'knowledge_rag_agent';
       }
       return 'supervisor_orchestrator';
     case 'single_agent':
       if (category === 'trigger') return 'intake_classifier';
-      if (attributes.knowledgeIntensity >= 4 || subType === 'research' || subType === 'document_check') {
+      if (attributes.knowledgeIntensity >= 4) {
         return 'knowledge_rag_agent';
       }
       if (
         (attributes.dataStructure === 'unstructured' || attributes.dataStructure === 'semi_structured') &&
-        (followsTrigger || subType === 'data_entry')
+        followsTrigger
       ) {
-        return subType === 'data_entry' ? 'extractor_transformer' : 'intake_classifier';
+        return 'extractor_transformer';
       }
       return 'autonomous_action_agent';
   }
@@ -507,18 +505,16 @@ function buildExecutionStrategy(
       modelTier: 'fast_low_latency',
       hitlSyncMode: isHitl ? 'synchronous' : 'none',
       lambdaNote:
-        'Niedriges λ (Echtzeit-SLA, min(L̂ + λ·C)): Priorisiert minimale Antwortzeit (Low-Latency-Modell' +
-        (isHitl ? ', synchrones HITL-Freigabefenster' : '') +
-        ').',
+        'Sofortige Antwort erforderlich (Echtzeit): Priorisiert hohe Geschwindigkeit über schnelle KI-Modelle' +
+        (isHitl ? ' und eine direkte menschliche Freigabe.' : '.'),
     };
   }
   return {
     modelTier: 'cost_optimized_batch',
     hitlSyncMode: isHitl ? 'asynchronous' : 'none',
     lambdaNote:
-      'Hohes λ (Batch-SLA, min(L̂ + λ·C)): Minimiert Token- & Betriebskosten (kostenoptimiertes Batch-Modell' +
-      (isHitl ? ', asynchrones HITL zur Reduktion von Cognitive Load' : '') +
-      ').',
+      'Keine sofortige Antwort nötig (Batch): Die Verarbeitung gesammelt im Hintergrund spart Rechen- und Betriebskosten' +
+      (isHitl ? ', und zeitversetzte Freigaben vermeiden unnötige Unterbrechungen im Arbeitsalltag.' : '.'),
   };
 }
 
@@ -576,9 +572,9 @@ function evaluateNode(
     targetArchitecture === 'hitl_human_assisted_agent' ||
     targetArchitecture === 'hitl_agent_assisted_human';
 
-  // Forced add-ons from R4 / R6 (applied whenever AI/HITL is involved, or audit/compliance when critical)
+  // Forced add-ons from R4 / R6 (LLM-specific add-ons like CP5 & On-Premise-LLM only when AI/HITL is used)
   gateResult.forcedAddons.forEach((reason, id) => {
-    if (usesAi || id === 'audit_trail_xai' || id === 'cp5_controls') {
+    if (usesAi || id === 'audit_trail_xai') {
       addonMap.set(id, reason);
     }
   });
@@ -591,7 +587,9 @@ function evaluateNode(
     targetArchitecture !== 'only_human'
   ) {
     addonMap.set('cruda_archive', ADDON_DEFINITIONS.cruda_archive.defaultReason);
-    addonMap.set('cp5_controls', ADDON_DEFINITIONS.cp5_controls.defaultReason);
+    if (usesAi) {
+      addonMap.set('cp5_controls', ADDON_DEFINITIONS.cp5_controls.defaultReason);
+    }
   }
 
   const addons: ArchitectureAddon[] = Array.from(addonMap.entries()).map(([id, reason]) => ({
@@ -611,10 +609,18 @@ function evaluateNode(
 
   const guardrails: string[] = [];
   if (a.errorTolerance === 'critical_zero_tolerance') {
-    guardrails.push('Zwingendes Human-in-the-Loop Freigabe-Gateway wegen High-Stakes-Entscheidungsrisiko (K7 / R4)');
+    guardrails.push(
+      usesAi
+        ? 'Zwingendes Human-in-the-Loop Freigabe-Gateway wegen High-Stakes-Entscheidungsrisiko (K7 / R4)'
+        : 'Deterministische Validierung & Freigabe-Prüfung wegen High-Stakes-Risiko (K7)'
+    );
   }
   if (a.dataSensitivity === 'strictly_confidential_pii') {
-    guardrails.push('PII-Anonymisierung / On-Premise- oder Open-Weight-LLM erforderlich (R6)');
+    guardrails.push(
+      usesAi
+        ? 'PII-Anonymisierung / On-Premise- oder Open-Weight-LLM erforderlich (R6)'
+        : 'Datenschutzkonforme Verarbeitung (PII / RBAC & Zugriffsprotokollierung) erforderlich (K8 / R6)'
+    );
   }
   if (addonMap.has('rag')) {
     guardrails.push('Quellenangaben-Enforcement (Source Citation) bei allen RAG-Antworten (K3)');
@@ -632,25 +638,54 @@ function evaluateNode(
 
   const agentArchetype = mapToLegacyArchetype(targetArchitecture, node, incomingNodes);
 
-  // Transparent German explanation referencing triggered gates & scoring
-  const gateNotes =
-    gateResult.triggeredGates.length > 0
-      ? `Ausgelöste Gates: ${gateResult.triggeredGates.map((g) => `${g.ruleId} (${g.name})`).join(', ')}. `
-      : 'Keine Hard-Constraints aktiv — freie WSM-Auswahl. ';
+  // Plain-language German explanation tailored to business users without technical jargon
+  const archSummaryMap: Record<TargetArchitecture, string> = {
+    bpms_classic: `Dieser Schritt folgt festen Regeln auf strukturierten Daten bei hohem Fallvolumen (${a.frequencyPerDay}×/Tag) – eine klassische Workflow-Software (BPMS) erledigt ihn zuverlässiger und günstiger als KI.`,
+    rpa: `Dieser Schritt läuft nach klaren Regeln auf strukturierten Daten (${a.frequencyPerDay}×/Tag) – ein klassischer Software-Bot (RPA) reicht hier völlig aus, KI wäre überdimensioniert.`,
+    only_human: `Dieser Schritt sollte bewusst komplett bei Mitarbeitenden bleiben (z. B. wegen hoher menschlicher Notwendigkeit oder geringem Fallvolumen von ${a.frequencyPerDay}×/Tag).`,
+    single_agent:
+      'Ein einzelner KI-Agent passt hier gut, weil der Schritt flexibel auf variierende oder unstrukturierte Eingaben reagieren muss, aber überschaubar genug bleibt.',
+    multi_agent:
+      'Hier empfiehlt sich die Aufteilung auf mehrere spezialisierte KI-Agenten, da die Aufgabe zu komplex für einen einzelnen Agenten ist.',
+    hitl_human_assisted_agent:
+      'Ein KI-Agent kann diesen Schritt sinnvoll vorbereiten – wegen des Risikos bzw. der Verantwortung prüft und bestätigt am Ende jedoch ein Mensch (Human-in-the-Loop).',
+    hitl_agent_assisted_human:
+      'Hier steht menschliches Ermessen bzw. direkter Kontakt im Vordergrund – die KI unterstützt lediglich im Hintergrund mit Entwürfen und Informationen.',
+  };
 
-  const orchNote =
-    orchestrationPattern !== 'none'
-      ? `Orchestrierungsmuster (K6): ${ORCHESTRATION_PATTERN_LABELS[orchestrationPattern]}. `
+  const drivers: string[] = [];
+  if (a.dataStructure === 'unstructured') drivers.push('unstrukturierte Daten');
+  else if (a.dataStructure === 'semi_structured') drivers.push('teilstrukturierte Daten');
+  else if (a.determinismLevel <= 2) drivers.push('strukturierte Daten mit festen Regeln');
+
+  if (a.determinismLevel >= 4) drivers.push('ein stark variierender Ablauf');
+  if (a.knowledgeIntensity >= 4) drivers.push('hohes benötigtes Vorwissen');
+  if (a.taskComplexity >= 4) drivers.push('hohe Aufgabenkomplexität');
+  if (a.errorTolerance === 'critical_zero_tolerance') drivers.push('niedrige Risikotoleranz');
+  if (a.dataSensitivity === 'strictly_confidential_pii') drivers.push('personenbezogene bzw. regulierte Daten');
+  if (a.empathyRequirement >= 4) drivers.push('hohe menschliche Notwendigkeit');
+  if (metrics.isBottleneck) drivers.push('dass dieser Schritt ein zeitlicher Engpass im Prozess ist');
+  if (a.frequencyPerDay <= 2) drivers.push(`ein sehr geringes Fallvolumen (${a.frequencyPerDay}×/Tag)`);
+
+  const driverSentence =
+    drivers.length > 0
+      ? ` Ausschlaggebend sind ${
+          drivers.length === 1
+            ? drivers[0]
+            : `${drivers.slice(0, -1).join(', ')} sowie ${drivers[drivers.length - 1]}`
+        }.`
       : '';
 
-  const reasoning =
-    `Empfohlene Ziel-Architektur: ${TARGET_ARCHITECTURE_LABELS[targetArchitecture]} ` +
-    `(Agency: ${humanAgencyLevel}, WSM-Score: ${winner.score}/100). ` +
-    gateNotes +
-    orchNote +
-    `Kriterien-Profil: K1=${a.determinismLevel}/5, K3=${a.knowledgeIntensity}/5, K4=${a.taskComplexity}/5, ` +
-    `K9=${a.empathyRequirement}/5, K10=${a.slaMode === 'realtime' ? 'Echtzeit' : 'Batch'}, K11=${a.frequencyPerDay}×/Tag` +
-    (metrics.isBottleneck ? ' (Prozess-Engpass K5).' : '.');
+  const orchSentenceMap: Record<OrchestrationPattern, string> = {
+    none: '',
+    sequential: ' Die Agenten arbeiten dabei Schritt für Schritt nacheinander.',
+    parallel: ' Mehrere Teilaufgaben werden dabei parallel durch spezialisierte Agenten bearbeitet.',
+    routing_triage: ' Ein vorgeschalteter Schritt verteilt die Fälle je nach Inhalt an den passenden Spezialisten.',
+    managerial_hierarchical: ' Ein koordinierender Agent führt die Ergebnisse aus mehreren Teilsträngen zusammen.',
+    verification_debate: ' Ein zweiter Agent prüft und korrigiert die Ergebnisse in einer Kontrollschleife.',
+  };
+
+  const reasoning = `${archSummaryMap[targetArchitecture]}${driverSentence}${orchSentenceMap[orchestrationPattern]}`;
 
   return {
     agentArchetype,
@@ -708,27 +743,40 @@ function determineTopology(
   if (agentCount <= 1 && !hasMultiAgentNode) {
     pattern = 'standalone_copilot';
     description =
-      'Ein einzelner KI-Agent oder HITL-Copilot übernimmt den KI-Anteil des Prozesses. ' +
-      'Deterministische Schritte laufen getrennt über BPMS/RPA; keine komplexe Multi-Agent-Orchestrierung nötig.';
+      'Für diesen Prozess genügt ein einzelner KI-Assistent. ' +
+      'Alle festen Routineschritte bleiben bei klassischer Automatisierung oder Mitarbeitenden – ' +
+      'ein aufwendiges Mehr-Agenten-System ist hier nicht nötig.';
   } else if (agentCount < 3 && !hasBranchingGates && !hasMultiAgentNode) {
     pattern = 'sequential_pipeline';
     description =
-      'Zwei KI-Agenten arbeiten in einer sequentiellen Pipeline. ' +
-      'Jede Übergabe wird über ein striktes JSON-Schema validiert, bevor der nächste Agent startet.';
+      'Hier reichen zwei KI-Agenten, die Schritt für Schritt nacheinander arbeiten. ' +
+      'Das Ergebnis des ersten Agenten wird geprüft und geordnet an den nächsten weitergegeben – ' +
+      'eine zentrale Koordinationsstelle ist nicht nötig.';
   } else {
     pattern = 'hierarchical_supervisor';
     const reasons: string[] = [];
-    if (agentCount >= 3) reasons.push(`${agentCount} KI-gestützte Schritte`);
-    if (hasMultiAgentNode) reasons.push('komplexe Multi-Agent-Zerlegung (R5)');
+    if (agentCount >= 3) reasons.push(`${agentCount} KI-Schritte`);
+    if (hasMultiAgentNode) reasons.push('komplexe Teilaufgaben');
     if (hasBranchingGates) {
+      const gateNames = branchingGates.map((g) => `„${g.data.label}“`).join(', ');
       reasons.push(
-        `${branchingGates.length} verzweigende BPMN-Gateway(s) („${branchingGates.map((g) => g.data.label).join('“, „')}“)`
+        branchingGates.length === 1
+          ? `die Entscheidung ${gateNames}`
+          : `${branchingGates.length} Entscheidungen (${gateNames})`
       );
     }
+    const reasonText =
+      reasons.length === 0
+        ? 'mehrere Prozessschritte'
+        : reasons.length === 1
+          ? reasons[0]
+          : `${reasons.slice(0, -1).join(', ')} und ${reasons[reasons.length - 1]}`;
+
     description =
-      `${reasons.join(', ')} erfordern einen zentralen Supervisor-Orchestrator. ` +
-      'Der Supervisor delegiert an spezialisierte Agenten, steuert HITL-Unterbrechungen (A4/A5) ' +
-      'und integriert klassische BPMS-/RPA-Schritte deterministisch.';
+      `In diesem Prozess greifen ${reasonText} ineinander. ` +
+      'Deshalb empfiehlt sich eine zentrale Koordinationsstelle (Supervisor): Sie verteilt die Arbeit an ' +
+      'spezialisierte KI-Agenten, holt bei kritischen Stellen gezielt eine menschliche Freigabe ein und ' +
+      'übergibt feste Routineschritte zuverlässig an klassische Software.';
   }
 
   const orchestrator: OrchestratorOverlay | null =
@@ -762,7 +810,7 @@ function injectHitlGates(
       ta === 'only_human' ||
       ta === 'hitl_human_assisted_agent' ||
       ta === 'hitl_agent_assisted_human' ||
-      (n.data.category === 'logic_gate' &&
+      ((n.bpmnType === 'bpmn:UserTask' || n.bpmnType === 'bpmn:ManualTask') &&
         (n.data.subType === 'approval' || n.data.subType === 'compliance_check'))
     );
   };
@@ -789,7 +837,7 @@ function injectHitlGates(
 
           hitlGates.push({
             id: gateId,
-            label: 'HITL Validierungs-Gate',
+            label: 'Human-in-the-Loop Validierungs-Gate',
             edgeId: edge.id,
             sourceId: source.id,
             targetSinkId: sink.id,
@@ -835,7 +883,6 @@ export function evaluateSystem(nodes: BPMFlowNode[], edges: ProcessEdge[]): Syst
 
   // Aggregate 2-stage summaries for ExecutivePanel
   const triggeredGatesSummary: SystemEvaluationResult['triggeredGatesSummary'] = [];
-  const bottleneckRelocationWarnings: SystemEvaluationResult['bottleneckRelocationWarnings'] = [];
   let realtimeCount = 0;
   let batchCount = 0;
   let syncHitlCount = 0;
@@ -850,13 +897,6 @@ export function evaluateSystem(nodes: BPMFlowNode[], edges: ProcessEdge[]): Syst
         gate,
       });
     }
-    if (rec.bottleneckRelocationWarning) {
-      bottleneckRelocationWarnings.push({
-        nodeId: node.id,
-        nodeLabel: node.data.label,
-        reason: rec.bottleneckRelocationWarning,
-      });
-    }
     if (node.data.attributes.slaMode === 'realtime') realtimeCount += 1;
     else batchCount += 1;
 
@@ -866,10 +906,10 @@ export function evaluateSystem(nodes: BPMFlowNode[], edges: ProcessEdge[]): Syst
 
   const dominantStrategy =
     realtimeCount > batchCount
-      ? 'Echtzeit-dominiert (niedriges λ): Low-Latency-Modelle & synchrones HITL bevorzugen'
+      ? 'Echtzeit-Schwerpunkt: Schnelle Modelle & direkte menschliche Freigaben bevorzugen'
       : batchCount > realtimeCount
-        ? 'Batch-dominiert (hohes λ): Kostenoptimierte Batch-Modelle & asynchrones HITL zur Reduktion von Cognitive Load'
-        : 'Gemischte SLA-Struktur: Dynamisches Latenz-Kosten-Routing (Low-Latency-Modelle für Echtzeit, kostenoptimierte Batch-Modelle für Batch)';
+        ? 'Batch-Schwerpunkt: Kostenoptimierte Hintergrundverarbeitung & zeitversetzte Freigaben bevorzugen'
+        : 'Gemischte Zeitanforderungen: Schnelle Modelle für Echtzeit-Schritte, sparsame Hintergrundverarbeitung für Batch-Schritte';
 
   return {
     nodeRecommendations,
@@ -877,7 +917,6 @@ export function evaluateSystem(nodes: BPMFlowNode[], edges: ProcessEdge[]): Syst
     orchestrator,
     hitlGates,
     triggeredGatesSummary,
-    bottleneckRelocationWarnings,
     latencyCostSummary: {
       realtimeCount,
       batchCount,

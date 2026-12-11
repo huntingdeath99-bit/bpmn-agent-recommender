@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import Header from '@/components/Header';
-import Sidebar from '@/components/Sidebar';
 import Canvas from '@/components/Canvas';
 import Inspector from '@/components/Inspector';
 import ExecutivePanel from '@/components/ExecutivePanel';
@@ -29,7 +28,6 @@ export default function Home() {
     <div className="flex flex-col h-screen bg-slate-50 dark:bg-zinc-950 overflow-hidden">
       <Header />
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <Sidebar />
         <main className="flex-1 min-w-0 flex flex-col relative overflow-hidden">
           {hydrated ? (
             <Canvas />

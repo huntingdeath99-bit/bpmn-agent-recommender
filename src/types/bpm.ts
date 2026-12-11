@@ -10,8 +10,8 @@ export type CanonicalNodeSubType =
   | 'event_input'
   | 'scheduled'
   | 'manual_task'
-  | 'communication'
   | 'decision_branch'
+  | 'inclusive_gateway'
   | 'parallel_gateway'
   | 'approval'
   | 'info_system';
@@ -26,6 +26,7 @@ export type NodeSubType =
   | 'data_entry'
   | 'document_check'
   | 'research'
+  | 'communication'
   | 'manual_transfer'
   | 'calculation'
   | 'quality_gate'
@@ -50,13 +51,14 @@ export function normalizeSubType(subType: NodeSubType): CanonicalNodeSubType {
     case 'data_entry':
     case 'document_check':
     case 'research':
+    case 'communication':
     case 'manual_transfer':
     case 'calculation':
       return 'manual_task';
-    case 'communication':
-      return 'communication';
     case 'decision_branch':
       return 'decision_branch';
+    case 'inclusive_gateway':
+      return 'inclusive_gateway';
     case 'parallel_gateway':
       return 'parallel_gateway';
     case 'approval':
@@ -87,11 +89,12 @@ export const SUBTYPE_CATEGORY: Record<NodeSubType, NodeCategory> = {
   communication: 'manual_task',
   manual_transfer: 'manual_task',
   calculation: 'manual_task',
-  approval: 'logic_gate',
+  approval: 'manual_task',
+  quality_gate: 'manual_task',
+  compliance_check: 'manual_task',
   decision_branch: 'logic_gate',
+  inclusive_gateway: 'logic_gate',
   parallel_gateway: 'logic_gate',
-  quality_gate: 'logic_gate',
-  compliance_check: 'logic_gate',
   info_system: 'system_sink',
   erp_sap: 'system_sink',
   crm_system: 'system_sink',
@@ -111,40 +114,36 @@ export const SUBTYPE_LABELS: Record<NodeSubType, string> = {
   data_entry: 'Manuelle Aufgabe',
   document_check: 'Manuelle Aufgabe',
   research: 'Manuelle Aufgabe',
-  communication: 'Externe Kommunikation',
+  communication: 'Manuelle Aufgabe',
   manual_transfer: 'Manuelle Aufgabe',
   calculation: 'Manuelle Aufgabe',
-  approval: 'Freigabe / Prüfschritt',
+  approval: 'Freigabe',
   decision_branch: 'Entscheidung (XOR)',
+  inclusive_gateway: 'Inklusive Auswahl (OR)',
   parallel_gateway: 'Parallelisierung (AND)',
-  quality_gate: 'Freigabe / Prüfschritt',
-  compliance_check: 'Freigabe / Prüfschritt',
-  info_system: 'Informationssystem',
-  erp_sap: 'Informationssystem',
-  crm_system: 'Informationssystem',
-  dms_archive: 'Informationssystem',
-  database: 'Informationssystem',
-  external_api: 'Informationssystem',
+  quality_gate: 'Freigabe',
+  compliance_check: 'Freigabe',
+  info_system: 'System / Automatik',
+  erp_sap: 'System / Automatik',
+  crm_system: 'System / Automatik',
+  dms_archive: 'System / Automatik',
+  database: 'System / Automatik',
+  external_api: 'System / Automatik',
 };
 
 export type DataStructure = 'structured' | 'semi_structured' | 'unstructured';
 export type ErrorTolerance = 'high' | 'medium' | 'critical_zero_tolerance';
-export type ApiAvailability = 'modern_rest_graphql' | 'legacy_db_csv' | 'no_api_ui_only';
 export type DataSensitivity = 'public' | 'internal' | 'strictly_confidential_pii';
 export type Scale1to5 = 1 | 2 | 3 | 4 | 5;
 export type SlaMode = 'realtime' | 'batch';
 
 export interface BPMNodeAttributes {
-  // Bestehende Basis- & Kriterien-Attribute (K2, K7, K8, K11 + ROI/API)
+  // Basis- & Kriterien-Attribute (K1–K11)
   dataStructure: DataStructure; // K2: Daten-Unstrukturiertheit
   frequencyPerDay: number; // K11: Fallvolumen / Ausführungszahl
-  durationMinutes: number;
-  hourlyRateEur: number;
+  durationMinutes: number; // K5-Basis: Bearbeitungsdauer in Minuten (für Tageslast & Engpass)
   errorTolerance: ErrorTolerance; // K7: Fehlerkritikalität / High-Stakes
-  apiAvailability: ApiAvailability;
   dataSensitivity: DataSensitivity; // K8: Datensouveränität & Security / PII
-
-  // Erweiterte wissenschaftliche Kriterien (K1, K3, K4, K9, K10)
   determinismLevel: Scale1to5; // K1: 1 = vollständig deterministisch/skriptbar, 5 = hochvariabel/offen
   knowledgeIntensity: Scale1to5; // K3: Richtlinien-/Dokumentenabgleich (RAG-Trigger)
   taskComplexity: Scale1to5; // K4: 1 = einfache Eingabe, 5 = hochkomplexe Entscheidung
@@ -211,28 +210,6 @@ export type AgentArchetype =
   | 'rpa_ui_bridge'
   | 'supervisor_orchestrator';
 
-export const AGENT_ARCHETYPE_LABELS: Record<AgentArchetype, string> = {
-  none: 'Kein Agent (Manuell beibehalten)',
-  intake_classifier: 'Intake-Classifier Agent',
-  extractor_transformer: 'Extraktions- & Transformations-Agent',
-  knowledge_rag_agent: 'Wissens- & RAG-Agent',
-  decision_copilot_hitl: 'Entscheidungs-Copilot (Human-in-the-Loop)',
-  autonomous_action_agent: 'Autonomer Aktions-Agent',
-  rpa_ui_bridge: 'RPA / UI-Bridge Agent',
-  supervisor_orchestrator: 'Supervisor-Orchestrator',
-};
-
-export const AGENT_ARCHETYPE_COLORS: Record<AgentArchetype, string> = {
-  none: '#6b7280',
-  intake_classifier: '#8b5cf6',
-  extractor_transformer: '#3b82f6',
-  knowledge_rag_agent: '#10b981',
-  decision_copilot_hitl: '#f59e0b',
-  autonomous_action_agent: '#06b6d4',
-  rpa_ui_bridge: '#ef4444',
-  supervisor_orchestrator: '#ec4899',
-};
-
 export const AGENT_ARCHETYPE_EMOJI: Record<AgentArchetype, string> = {
   none: '⚙️',
   intake_classifier: '📥',
@@ -267,58 +244,123 @@ export function getExecutionModeInfo(
   node: Pick<BPMFlowNode, 'bpmnType' | 'data'>,
   rec?: AgentRecommendation
 ): ExecutionModeInfo {
-  const { category, subType } = node.data;
+  const { bpmnType } = node;
 
-  // 1. Before evaluation (Ist-Zustand): Border color clearly distinguishes Human vs. Machine/Software
+  // 1. Before evaluation (Ist-Zustand): derive execution role directly from the official OMG BPMN 2.0 type
   if (!rec) {
-    if (
-      category === 'manual_task' ||
-      subType === 'approval' ||
-      node.bpmnType === 'bpmn:UserTask' ||
-      node.bpmnType === 'bpmn:ManualTask' ||
-      node.bpmnType === 'bpmn:SendTask'
-    ) {
+    switch (bpmnType) {
+      case 'bpmn:ManualTask':
+        return {
+          mode: 'human_only',
+          borderKind: 'actor_human',
+          shortLabel: '✋ Manual Task (Ohne System)',
+          detailLabel: 'Ist-Zustand: Rein manuelle Tätigkeit (ohne IT-System)',
+          description:
+            'Physische oder rein manuelle Ausführung komplett ohne IT- oder Software-Unterstützung (blauer Rahmen).',
+          color: '#2563eb',
+        };
+      case 'bpmn:UserTask':
+        return {
+          mode: 'human_only',
+          borderKind: 'actor_human',
+          shortLabel: '👤 User Task (Mensch + System)',
+          detailLabel: 'Ist-Zustand: Menschliche Aufgabe mit Systemunterstützung',
+          description:
+            'Mitarbeitende bearbeiten diesen Schritt mithilfe einer Software-Anwendung, z. B. Formular, ERP oder Portal (blauer Rahmen).',
+          color: '#2563eb',
+        };
+      case 'bpmn:SendTask':
+        return {
+          mode: 'human_only',
+          borderKind: 'actor_human',
+          shortLabel: '✉️ Send Task (Nachricht senden)',
+          detailLabel: 'Ist-Zustand: Nachrichtenversand an externe Empfänger',
+          description:
+            'Versand einer Nachricht (z. B. E-Mail oder Rückmeldung) an externe Beteiligte — im Ist-Zustand manuell oder teilautomatisiert (blauer Rahmen).',
+          color: '#2563eb',
+        };
+      case 'bpmn:Task':
+        return {
+          mode: 'human_only',
+          borderKind: 'actor_human',
+          shortLabel: '👤 Allgemeiner Task',
+          detailLabel: 'Ist-Zustand: Unspezifizierte Aufgabe',
+          description:
+            'Allgemeine Aktivität — über das Schraubenschlüssel-Symbol auf dem Canvas präzisieren (z. B. User, Manual oder Service Task).',
+          color: '#2563eb',
+        };
+      case 'bpmn:ServiceTask':
+        return {
+          mode: 'ai_autonomous',
+          borderKind: 'actor_software',
+          shortLabel: '⚙️ Service Task (IT-Service / API)',
+          detailLabel: 'Ist-Zustand: Automatisierter IT-Service / API-Aufruf',
+          description:
+            'Vollautomatisierte Ausführung durch eine externe Software, Anwendung oder Schnittstelle ohne menschliches Zutun (grüner Rahmen).',
+          color: '#059669',
+        };
+      case 'bpmn:BusinessRuleTask':
+        return {
+          mode: 'ai_autonomous',
+          borderKind: 'actor_software',
+          shortLabel: '📋 Business Rule Task (Regel-Engine)',
+          detailLabel: 'Ist-Zustand: Automatisierte Regel- / System-Freigabe',
+          description:
+            'Automatisierte Auswertung definierter Geschäftsregeln oder System-Freigaben über eine Regel-Engine (grüner Rahmen).',
+          color: '#059669',
+        };
+      case 'bpmn:ScriptTask':
+        return {
+          mode: 'ai_autonomous',
+          borderKind: 'actor_software',
+          shortLabel: '📜 Script Task (Engine-Skript)',
+          detailLabel: 'Ist-Zustand: Eingebettetes Prozess-Skript',
+          description:
+            'Automatisiertes Skript, das direkt innerhalb der Prozess-Engine ausgeführt wird (grüner Rahmen).',
+          color: '#059669',
+        };
+      case 'bpmn:DataStoreReference':
+        return {
+          mode: 'ai_autonomous',
+          borderKind: 'actor_software',
+          shortLabel: '🗄️ Datenspeicher (Datenbank)',
+          detailLabel: 'Ist-Zustand: Persistente Datenbank / Datenquelle',
+          description:
+            'Dauerhafter Datenspeicher bzw. Datenbank, auf die verbundene Prozessschritte lesend oder schreibend zugreifen (grüner Rahmen).',
+          color: '#059669',
+        };
+      case 'bpmn:ReceiveTask':
+        return {
+          mode: 'ai_autonomous',
+          borderKind: 'actor_software',
+          shortLabel: '📩 Receive Task (Nachricht empfangen)',
+          detailLabel: 'Ist-Zustand: Passiver Nachrichteneingang',
+          description:
+            'Wartet auf den technischen Eingang einer externen Nachricht, bevor der Prozess weiterläuft (grüner Rahmen).',
+          color: '#059669',
+        };
+      default:
+        break;
+    }
+
+    if (bpmnType.endsWith('Gateway')) {
       return {
         mode: 'human_only',
         borderKind: 'actor_human',
-        shortLabel: '👤 Mensch (Manuell)',
-        detailLabel: 'Ist-Zustand: Menschliche Bearbeitung',
-        description: 'Dieser Prozessschritt wird von Mitarbeitenden manuell ausgeführt (blauer Rahmen).',
+        shortLabel: '◇ BPMN-Gateway (Steuerung)',
+        detailLabel: 'Ist-Zustand: Kontrollfluss-Verzweigung / Zusammenführung',
+        description: 'Steuert die Verzweigung oder Zusammenführung (XOR / OR / AND) im Prozessfluss (blauer Rahmen).',
         color: '#2563eb',
       };
     }
-    if (
-      category === 'system_sink' ||
-      node.bpmnType === 'bpmn:ServiceTask' ||
-      node.bpmnType === 'bpmn:ScriptTask' ||
-      node.bpmnType === 'bpmn:BusinessRuleTask' ||
-      node.bpmnType === 'bpmn:DataStoreReference'
-    ) {
-      return {
-        mode: 'ai_autonomous',
-        borderKind: 'actor_software',
-        shortLabel: '⚙️ Maschine / Software',
-        detailLabel: 'Ist-Zustand: IT-System / Software-Ausführung',
-        description: 'Automatischer Systemschritt, Datenbank oder Software-Schnittstelle (grüner Rahmen).',
-        color: '#059669',
-      };
-    }
-    if (category === 'logic_gate') {
-      return {
-        mode: 'human_only',
-        borderKind: 'actor_human',
-        shortLabel: '👤 Mensch / Entscheidung',
-        detailLabel: 'Ist-Zustand: Fachliche Prüfung / Entscheidung',
-        description: 'Entscheidungspunkt oder fachliche Freigabe (blauer Rahmen).',
-        color: '#2563eb',
-      };
-    }
+
     return {
       mode: 'ai_autonomous',
       borderKind: 'actor_software',
-      shortLabel: '⚙️ System-Trigger',
-      detailLabel: 'Ist-Zustand: Technischer Prozess-Eingang',
-      description: 'Eingehendes Ereignis über E-Mail-Server, Portal oder Telefonanlage (grüner Rahmen).',
+      shortLabel: '⚡ Prozess-Ereignis (Trigger)',
+      detailLabel: 'Ist-Zustand: Auslösendes oder eintretendes Ereignis',
+      description:
+        'Eingehendes oder auslösendes Ereignis (Nachricht, Zeitplan, Signal oder Fehler) im Prozessfluss (grüner Rahmen).',
       color: '#059669',
     };
   }
@@ -358,8 +400,8 @@ export function getExecutionModeInfo(
       borderKind: 'actor_hybrid',
       shortLabel: isHumanLed ? '🤝 Human-Driven (A5)' : `🤝 Agent-Assisted (${rec.humanAgencyLevel})`,
       detailLabel: isHumanLed
-        ? 'HITL: Human-Driven (A5) — durchgehende menschliche Führung mit KI-Assistenz'
-        : `HITL: Agent-Assisted (${rec.humanAgencyLevel}) — KI arbeitet vor, substanzielle menschliche Prüfung/Freigabe`,
+        ? 'Human-in-the-Loop: Human-Driven (A5) — durchgehende menschliche Führung mit KI-Assistenz'
+        : `Human-in-the-Loop: Agent-Assisted (${rec.humanAgencyLevel}) — KI arbeitet vor, substanzielle menschliche Prüfung/Freigabe`,
       description: isHumanLed
         ? 'Menschliches Ermessen / Empathie steht im Vordergrund; die KI liefert nur Hintergrundinfos oder Entwürfe (gold-orangener Rahmen).'
         : 'Der KI-Agent erstellt strukturierte Ergebnisse/Vorschläge, ein Mensch prüft und erteilt die verbindliche Freigabe (gold-orangener Rahmen).',
@@ -413,8 +455,8 @@ export const TARGET_ARCHITECTURE_LABELS: Record<TargetArchitecture, string> = {
   only_human: 'Only Human (Manuell)',
   single_agent: 'Single AI-Agent (Autonom)',
   multi_agent: 'Multi-Agent-System (Zerlegt)',
-  hitl_human_assisted_agent: 'HITL: Agent-Assisted (A4)',
-  hitl_agent_assisted_human: 'HITL: Human-Driven (A5)',
+  hitl_human_assisted_agent: 'Human-in-the-Loop: Agent-Assisted (A4)',
+  hitl_agent_assisted_human: 'Human-in-the-Loop: Human-Driven (A5)',
 };
 
 export const TARGET_ARCHITECTURE_SHORT_LABELS: Record<TargetArchitecture, string> = {
@@ -423,8 +465,8 @@ export const TARGET_ARCHITECTURE_SHORT_LABELS: Record<TargetArchitecture, string
   only_human: 'Only Human',
   single_agent: 'Single Agent',
   multi_agent: 'Multi-Agent',
-  hitl_human_assisted_agent: 'HITL (Agent-Assisted)',
-  hitl_agent_assisted_human: 'HITL (Human-Driven)',
+  hitl_human_assisted_agent: 'Human-in-the-Loop (Agent-Assisted)',
+  hitl_agent_assisted_human: 'Human-in-the-Loop (Human-Driven)',
 };
 
 export const TARGET_ARCHITECTURE_COLORS: Record<TargetArchitecture, string> = {
@@ -535,9 +577,9 @@ export type TopologyPattern =
   | 'hierarchical_supervisor';
 
 export const TOPOLOGY_LABELS: Record<TopologyPattern, string> = {
-  standalone_copilot: 'Standalone Copilot / Task Agent',
-  sequential_pipeline: 'Sequentielle Agent-Pipeline (Deterministischer JSON-Schema Handoff)',
-  hierarchical_supervisor: 'Hierarchische Supervisor-Orchestrierung',
+  standalone_copilot: 'Einzelner KI-Assistent (Standalone Agent)',
+  sequential_pipeline: 'Schrittweise Agenten-Kette (Sequentielle Pipeline)',
+  hierarchical_supervisor: 'Zentrale Steuerung mit spezialisierten KI-Agenten (Supervisor)',
 };
 
 export interface TopologyRecommendation {
@@ -580,11 +622,6 @@ export interface SystemEvaluationResult {
     nodeLabel: string;
     gate: TriggeredGate;
   }>;
-  bottleneckRelocationWarnings: Array<{
-    nodeId: string;
-    nodeLabel: string;
-    reason: string;
-  }>;
   latencyCostSummary: {
     realtimeCount: number;
     batchCount: number;
@@ -594,28 +631,13 @@ export interface SystemEvaluationResult {
   };
 }
 
-// ─── Building Block Palette (BPMN 2.0 Quick-Add Blocks) ──────────────────────
-
-export interface BuildingBlock {
-  id: string;
-  label: string;
-  category: NodeCategory;
-  subType: NodeSubType;
-  /** Official BPMN 2.0 element type, e.g. 'bpmn:StartEvent', 'bpmn:UserTask', 'bpmn:ExclusiveGateway', 'bpmn:DataStoreReference' */
-  bpmnType: string;
-  /** Optional BPMN event definition, e.g. 'bpmn:MessageEventDefinition', 'bpmn:TimerEventDefinition' */
-  eventDefinitionType?: string;
-  /** Short BPMN notation badge shown in palette, e.g. 'User Task', 'Service Task', 'XOR Gateway' */
-  bpmnNotationLabel: string;
-  icon: string; // lucide icon name
-  defaultAttributes: BPMNodeAttributes;
-}
+// ─── Node Categories ─────────────────────────────────────────────────────────
 
 export const CATEGORY_LABELS: Record<NodeCategory, string> = {
-  trigger: 'Prozessauslöser',
-  manual_task: 'Menschliche Aufgaben',
-  logic_gate: 'Logik & Steuerung',
-  system_sink: 'Informationssysteme',
+  trigger: 'Ereignis / Trigger',
+  manual_task: 'Aufgabe',
+  logic_gate: 'Gateway',
+  system_sink: 'System / Automatik',
 };
 
 export const CATEGORY_COLORS: Record<NodeCategory, string> = {

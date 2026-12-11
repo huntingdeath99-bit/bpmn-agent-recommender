@@ -89,11 +89,21 @@ body {
 .djs-popup .djs-popup-header,
 .djs-popup .djs-popup-body .entry {
   color: #e2e8f0 !important;
+  background: transparent !important;
 }
 
-.djs-popup .djs-popup-body .entry:hover {
-  background: rgba(59, 130, 246, 0.18) !important;
-  color: #93c5fd !important;
+.djs-popup .djs-popup-body .entry:hover,
+.djs-popup .djs-popup-body .entry.selected,
+.djs-popup .djs-popup-body .entry:focus {
+  background: rgba(59, 130, 246, 0.24) !important;
+  color: #f8fafc !important;
+}
+
+.djs-popup .djs-popup-search input {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  border-radius: 6px !important;
 }
 
 .djs-direct-editing-parent {
@@ -129,15 +139,22 @@ body {
 
 /* Default fallback for any uncategorized BPMN shapes (e.g. End Events, freshly drawn shapes).
    Wrapped in :where() so specificity is (0,0,0) and .kmu-border-actor_* rules ALWAYS win! */
-:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > rect:first-child),
-:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > circle:first-child),
-:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > polygon:first-child) {
+:where(.djs-shape:not([data-element-id^="Participant"]):not(.kmu-gate-highlight) > .djs-visual > rect:first-child),
+:where(.djs-shape:not([data-element-id^="Participant"]):not(.kmu-gate-highlight) > .djs-visual > circle:first-child),
+:where(.djs-shape:not([data-element-id^="Participant"]):not(.kmu-gate-highlight) > .djs-visual > polygon:first-child),
+:where(.djs-shape:not([data-element-id^="Participant"]):not(.kmu-gate-highlight) > .djs-visual > path:first-child) {
   fill: #18181b !important;
   stroke: #71717a !important;
 }
 
-:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > path) {
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > path),
+:where(.djs-shape:not([data-element-id^="Participant"]) > .djs-visual > polygon:first-child ~ circle) {
   stroke: #d4d4d8 !important;
+}
+
+/* Inner circles of BPMN Gateways (e.g. Inclusive OR, Event-Based) must stay hollow on dark canvas */
+.djs-shape > .djs-visual > polygon:first-child ~ circle {
+  fill: none !important;
 }
 
 /* Sequence Flows & Arrowheads */
@@ -215,57 +232,102 @@ svg marker path {
 /* ─── Actor Border & Tinted Fill Colors on BPMN Shapes (Mensch vs. Maschine / KI) ── */
 
 /* 1. BLAUER RAND & TINT = Mensch (Manuelle Tätigkeit / Freigabe) */
-.kmu-border-actor_human.djs-shape > .djs-visual > :first-child {
+.kmu-border-actor_human.djs-shape {
+  --kmu-actor-stroke: #3b82f6;
+  --kmu-actor-fill: #172554;
+  --kmu-actor-glow: rgba(59, 130, 246, 0.35);
+}
+.kmu-border-actor_human.djs-shape:not(.kmu-gate-highlight) > .djs-visual > :first-child {
   fill: #172554 !important;
   stroke: #3b82f6 !important;
   stroke-width: 2.75px !important;
   filter: drop-shadow(0 6px 16px rgba(59, 130, 246, 0.35));
 }
 .kmu-border-actor_human.djs-shape > .djs-visual > path,
-.kmu-border-actor_human.djs-shape > .djs-visual > circle:nth-child(2) {
+.kmu-border-actor_human.djs-shape > .djs-visual > circle:nth-child(2),
+.kmu-border-actor_human.djs-shape > .djs-visual > polygon:first-child ~ circle {
   stroke: #93c5fd !important;
 }
 
 /* 2. GRÜNER RAND & TINT = Maschine / Klassische Software / IT-System */
-.kmu-border-actor_software.djs-shape > .djs-visual > :first-child {
+.kmu-border-actor_software.djs-shape {
+  --kmu-actor-stroke: #10b981;
+  --kmu-actor-fill: #064e3b;
+  --kmu-actor-glow: rgba(16, 185, 129, 0.35);
+}
+.kmu-border-actor_software.djs-shape:not(.kmu-gate-highlight) > .djs-visual > :first-child {
   fill: #064e3b !important;
   stroke: #10b981 !important;
   stroke-width: 2.75px !important;
   filter: drop-shadow(0 6px 16px rgba(16, 185, 129, 0.35));
 }
 .kmu-border-actor_software.djs-shape > .djs-visual > path,
-.kmu-border-actor_software.djs-shape > .djs-visual > circle:nth-child(2) {
+.kmu-border-actor_software.djs-shape > .djs-visual > circle:nth-child(2),
+.kmu-border-actor_software.djs-shape > .djs-visual > polygon:first-child ~ circle {
   stroke: #6ee7b7 !important;
 }
 
 /* 3. VIOLETT-NEON RAND & TINT = Autonomer KI-Agent (Voll-KI) */
-.kmu-border-actor_ai.djs-shape > .djs-visual > :first-child {
+.kmu-border-actor_ai.djs-shape {
+  --kmu-actor-stroke: #a855f7;
+  --kmu-actor-fill: #2e1065;
+  --kmu-actor-glow: rgba(168, 85, 247, 0.55);
+}
+.kmu-border-actor_ai.djs-shape:not(.kmu-gate-highlight) > .djs-visual > :first-child {
   fill: #2e1065 !important;
   stroke: #a855f7 !important;
   stroke-width: 3px !important;
   filter: drop-shadow(0 0 18px rgba(168, 85, 247, 0.55));
 }
 .kmu-border-actor_ai.djs-shape > .djs-visual > path,
-.kmu-border-actor_ai.djs-shape > .djs-visual > circle:nth-child(2) {
+.kmu-border-actor_ai.djs-shape > .djs-visual > circle:nth-child(2),
+.kmu-border-actor_ai.djs-shape > .djs-visual > polygon:first-child ~ circle {
   stroke: #d8b4fe !important;
 }
 
 /* 4. GOLD-ORANGENER RAND & TINT = Hybrid (Mensch + KI / Human-in-the-Loop) */
-.kmu-border-actor_hybrid.djs-shape > .djs-visual > :first-child {
+.kmu-border-actor_hybrid.djs-shape {
+  --kmu-actor-stroke: #f59e0b;
+  --kmu-actor-fill: #451a03;
+  --kmu-actor-glow: rgba(245, 158, 11, 0.5);
+}
+.kmu-border-actor_hybrid.djs-shape:not(.kmu-gate-highlight) > .djs-visual > :first-child {
   fill: #451a03 !important;
   stroke: #f59e0b !important;
   stroke-width: 3px !important;
   filter: drop-shadow(0 0 18px rgba(245, 158, 11, 0.5));
 }
 .kmu-border-actor_hybrid.djs-shape > .djs-visual > path,
-.kmu-border-actor_hybrid.djs-shape > .djs-visual > circle:nth-child(2) {
+.kmu-border-actor_hybrid.djs-shape > .djs-visual > circle:nth-child(2),
+.kmu-border-actor_hybrid.djs-shape > .djs-visual > polygon:first-child ~ circle {
   stroke: #fcd34d !important;
 }
 
 /* Selected BPMN shape ring */
-.djs-element.selected > .djs-visual > :first-child {
+.djs-element.selected:not(.kmu-gate-highlight) > .djs-visual > :first-child {
   stroke-width: 3.5px !important;
   filter: drop-shadow(0 0 18px rgba(96, 165, 250, 0.75)) !important;
+}
+
+/* Pulsing highlight on BPMN elements when hovering a triggered Gate (R1–R7) */
+@keyframes kmu-gate-pulse {
+  0%,
+  100% {
+    stroke: var(--kmu-actor-stroke, #a1a1aa);
+    fill: var(--kmu-actor-fill, #18181b);
+    stroke-width: 3px;
+    filter: drop-shadow(0 0 10px var(--kmu-actor-glow, rgba(161, 161, 170, 0.35)));
+  }
+  50% {
+    stroke: #ef4444;
+    fill: #7f1d1d;
+    stroke-width: 4.25px;
+    filter: drop-shadow(0 0 22px rgba(239, 68, 68, 0.95));
+  }
+}
+
+.kmu-gate-highlight.djs-shape > .djs-visual > :first-child {
+  animation: kmu-gate-pulse 2.3s ease-in-out infinite;
 }
 
 /* ─── Non-Overlapping BPMN Overlays (KPI Pill & Agent Badge) ──────────── */
